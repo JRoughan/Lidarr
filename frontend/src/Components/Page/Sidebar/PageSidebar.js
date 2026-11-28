@@ -20,13 +20,19 @@ const SIDEBAR_WIDTH = parseInt(dimensions.sidebarWidth);
 
 const links = [
   {
-    iconName: icons.ARTIST_CONTINUING,
-    title: () => translate('Library'),
+    iconName: icons.SEARCH,
+    title: () => 'Songs',
     to: '/',
+    alias: '/songs'
+  },
+  {
+    iconName: icons.ARTIST_CONTINUING,
+    title: () => 'Artists & Albums',
+    to: '/library',
     alias: '/artist',
     children: [
       {
-        title: () => translate('AddNew'),
+        title: () => 'Add Artist / Album',
         to: '/add/search'
       },
       {

@@ -18,13 +18,19 @@ The named `spotarr_config` volume holds the database, settings, backups, and plu
 
 Configure qBittorrent in **Settings → Download Clients**, using a dedicated category such as `spotarr`. A service on the Docker host is reachable as `host.docker.internal` on Docker Desktop; another container needs a shared Docker network and its service hostname. Add Spotarr to Prowlarr as a **Lidarr** application using Spotarr's URL and API key. Configure **Settings → Connect → Plex Media Server** for library notifications.
 
-## Choose songs
+## Find and add songs
 
-1. Add an artist and album using Lidarr's normal library flow. Open the album and choose **Choose songs**.
-2. Select the songs you want and save. The album becomes monitored when any songs are selected; keep its artist monitored for RSS automation. **Monitor whole album** restores normal Lidarr behavior.
-3. Use **Search Album** or **Interactive Search**. Searching still finds album releases; the selected songs determine which torrent files are downloaded and imported.
-4. Spotarr adds `.torrent` downloads stopped. Magnets obtain metadata and stop using qBittorrent's metadata stop condition. Once filenames match every wanted song uniquely, Spotarr ignores all files, enables the chosen audio files, and resumes.
-5. Ambiguous filenames keep the torrent stopped. Open **Download files** on the album to assign each wanted song to a file, leaving the others ignored. You can instead choose **Download the entire release and import only wanted songs**.
+The home page is **Songs**. Enter a song title and optionally an artist, then choose the recording you want and click **Add song**. Live performances, edits, and remixes appear separately. You do not need to add an artist or album first.
+
+Choose a library folder and quality profile before the first add. If no folders exist, the page links to **Settings → Media Management**. Enable **Search download sources after adding** to queue a download search immediately, or add songs first and use **Search** beside each wanted song later.
+
+Spotarr creates the necessary artist and album records in the background, chooses an edition containing the recording, and monitors only the selected songs. New artists do not automatically monitor their other albums or future releases. Adding another song preserves existing selections; existing whole-album monitoring is also retained. Existing artists keep their location, quality profile, and monitoring preferences. An unmonitored artist is shown as **RSS paused**; explicit download searches remain available.
+
+**Your songs** shows wanted and imported songs, with filtering, download-file review, and **Ignore** to stop monitoring without deleting library files. **Artists & Albums** retains the original Lidarr views. Album pages still offer **Choose songs**, **Monitor whole album**, and interactive release search when you need more control.
+
+Search uses MusicBrainz recordings, with rate limiting and a short cache. Adding depends on the recording being present in Lidarr's album metadata; recently added or unusual recordings may not be available yet. Recording versions are not silently substituted. Album releases remain the source for downloads.
+
+Spotarr adds `.torrent` downloads stopped. Magnets obtain metadata and stop using qBittorrent's metadata stop condition. Once filenames match every wanted song uniquely, Spotarr ignores all files, enables the chosen audio files, and resumes. Ambiguous filenames keep the torrent stopped. Open **Download files** beside a song to assign each wanted song to a file, leaving others ignored. You can instead choose **Download the entire release and import only wanted songs**.
 
 Only selected songs are imported into the music library. Existing library files are retained. Whole-release downloads remain in qBittorrent's download directory while seeding; Lidarr's normal completed-download removal and seed limits control cleanup. Archives require extraction before import. Selective torrents may fetch small boundary pieces belonging to ignored files, as with manual qBittorrent file selection.
 
@@ -66,4 +72,4 @@ pwsh -File scripts/validate.ps1 -Container
 
 The validation script builds the platform library and core tests, runs the affected Lidarr and Spotarr tests, checks upgrade/maintenance logic, lints the UI, and builds the frontend and optional container. Test results go to `.local/test-results`. It does not connect to your media services.
 
-Initial validation: 177 .NET tests; container startup and upgrade with a verified backup; SQLite integrity; UI save/reload of one selected song out of three synthetic tracks; production frontend build and lint. The upstream test suite as a whole has not been run.
+Validation: 192 focused .NET tests; container startup and upgrade with a verified backup; SQLite integrity; production frontend build and lint. Live catalog testing verified direct song search, automatic artist/album creation, exactly one monitored song on first add, and duplicate-add protection. Browser testing verified adding a second song preserves the first and both survive reload. Earlier checks covered album-page selection of one song out of three synthetic tracks. The upstream test suite as a whole has not been run.

@@ -20,7 +20,7 @@ try {
     $yarn = if (Test-Path '.local/tools/node_modules/.bin/yarn.cmd') { Join-Path $repo '.local/tools/node_modules/.bin/yarn.cmd' } else { 'yarn' }
     & $yarn install --frozen-lockfile --non-interactive
     if ($LASTEXITCODE) { throw 'Frontend dependency installation failed' }
-    & $yarn eslint frontend/src/Spotarr frontend/src/Album/Details/AlbumDetails.js frontend/src/Album/Details/AlbumDetailsMedium.js frontend/src/Album/Details/TrackRow.js
+    & $yarn eslint frontend/src/Spotarr frontend/src/App/AppRoutes.js frontend/src/Components/Page/Sidebar/PageSidebar.js frontend/src/Artist/Details/ArtistDetails.js frontend/src/Album/Details/AlbumDetails.js frontend/src/Album/Details/AlbumDetailsMedium.js frontend/src/Album/Details/TrackRow.js
     if ($LASTEXITCODE) { throw 'Frontend lint failed' }
     & $yarn webpack --config frontend/build/webpack.config.js --env production
     if ($LASTEXITCODE) { throw 'Frontend build failed' }
