@@ -1,5 +1,7 @@
 # Lidarr
 
+> **Spotarr fork:** individual-song monitoring and selective qBittorrent downloads, based on Lidarr v4 develop. See [Spotarr setup, upgrades, and maintenance](SPOTARR.md).
+
 [![Build Status](https://dev.azure.com/Lidarr/Lidarr/_apis/build/status/lidarr.Lidarr?branchName=develop)](https://dev.azure.com/Lidarr/Lidarr/_build/latest?definitionId=1&branchName=develop)
 [![Translation status](https://translate.servarr.com/widget/servarr/lidarr/svg-badge.svg)](https://translate.servarr.com/engage/servarr/?utm_source=widget)
 [![Docker Pulls](https://img.shields.io/docker/pulls/linuxserver/lidarr.svg)](https://wiki.servarr.com/lidarr/installation#docker)

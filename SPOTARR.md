@@ -1,0 +1,69 @@
+# Spotarr
+
+Spotarr is a focused fork of Lidarr for selecting individual songs. It retains Lidarr's library, release search, quality profiles, Prowlarr integration, Plex notifications, authentication, and download handling. It currently follows Lidarr **v4 `develop`**, the source branch for nightly builds. This is an early implementation, not an official Lidarr release or a plugin.
+
+## Run in a container
+
+Requirements: Docker with Compose; qBittorrent 4.6+ for selective torrents. The image builds from this checkout; no public image registry is configured. Linux x64 has been built and smoke-tested. The Dockerfile also supports arm64, which has not been tested here.
+
+```sh
+cp .env.example .env
+# Edit MEDIA_ROOT to the host directory containing downloads/ and music/.
+docker compose up -d --build
+```
+
+On PowerShell, use `Copy-Item .env.example .env`. Open **http://localhost:8686** and complete Lidarr's authentication setup. The default port binding is localhost; set `SPOTARR_BIND` explicitly when deploying on your server. The image runs as UID/GID 1000. If you override `PUID`/`PGID`, grant that account ownership of the config volume and write access to the media directories before starting.
+
+The named `spotarr_config` volume holds the database, settings, backups, and plugin data. Mount one common media tree at `/data` in Spotarr and qBittorrent, with downloads under `/data/downloads` and the library under `/data/music`. Plex needs access to `/data/music`. Matching paths and a common filesystem allow hardlinks while torrents seed.
+
+Configure qBittorrent in **Settings → Download Clients**, using a dedicated category such as `spotarr`. A service on the Docker host is reachable as `host.docker.internal` on Docker Desktop; another container needs a shared Docker network and its service hostname. Add Spotarr to Prowlarr as a **Lidarr** application using Spotarr's URL and API key. Configure **Settings → Connect → Plex Media Server** for library notifications.
+
+## Choose songs
+
+1. Add an artist and album using Lidarr's normal library flow. Open the album and choose **Choose songs**.
+2. Select the songs you want and save. The album becomes monitored when any songs are selected; keep its artist monitored for RSS automation. **Monitor whole album** restores normal Lidarr behavior.
+3. Use **Search Album** or **Interactive Search**. Searching still finds album releases; the selected songs determine which torrent files are downloaded and imported.
+4. Spotarr adds `.torrent` downloads stopped. Magnets obtain metadata and stop using qBittorrent's metadata stop condition. Once filenames match every wanted song uniquely, Spotarr ignores all files, enables the chosen audio files, and resumes.
+5. Ambiguous filenames keep the torrent stopped. Open **Download files** on the album to assign each wanted song to a file, leaving the others ignored. You can instead choose **Download the entire release and import only wanted songs**.
+
+Only selected songs are imported into the music library. Existing library files are retained. Whole-release downloads remain in qBittorrent's download directory while seeding; Lidarr's normal completed-download removal and seed limits control cleanup. Archives require extraction before import. Selective torrents may fetch small boundary pieces belonging to ignored files, as with manual qBittorrent file selection.
+
+Selections follow MusicBrainz recording IDs across editions. Different recordings, live versions, remixes, ambiguous names, and missing songs may require another edition or manual selection. Choose songs **before** grabbing a release; changing the desired songs during a download does not rewrite that download's saved selection. Manual file assignments control download priorities; import still verifies the audio's metadata using Lidarr.
+
+Other download clients retain whole-release downloading; the import policy still restricts new imports to selected songs. This path has not been tested against live clients. qBittorrent selection tests use mocks; no user indexer, downloader, or Plex credentials were supplied for live end-to-end testing.
+
+## Upgrades and recovery
+
+```sh
+# After integrating and validating a new source revision:
+docker compose build --pull
+docker compose up -d
+```
+
+Keep the same Compose project and config volume. Do not use `docker compose down -v` for upgrades. Do not point stock Lidarr, another running instance, or an older image at the same config.
+
+Before starting a changed backend build, the entrypoint checks SQLite integrity and schema compatibility, then creates and verifies `/config/Backups/spotarr/before-*.zip`. SQLite's backup API includes committed WAL data. Backup failure stops startup. A process lock blocks two Spotarr containers using the same config. Spotarr has its own transactional migration ledger, so its migrations do not consume upstream Lidarr migration numbers. Newer schema versions are refused by older images. These protections cover SQLite; PostgreSQL backups are not provided by this container workflow.
+
+The package explicitly disables the stock binary updater. Update by rebuilding the Spotarr image. Keep independent backups of the entire config volume and media; the automatic archive includes databases and `config.xml`, not music, plugin binaries, or arbitrary plugin state. Backups are retained without automatic pruning.
+
+For rollback, stop Spotarr, save the current config separately, and restore an archive from before the upgrade into a **separate config volume**. Restore its `lidarr.db`, `logs.db` if present, and `config.xml`; do not mix them with stale `-wal`/`-shm` sidecars. Start the matching older image against that restored volume. Database schema checks cannot detect every behavioral incompatibility between nightly builds, so restoring the matching backup is preferable to running an older image over newer state.
+
+## Nightly maintenance
+
+`spotarr-upstream.json` records the upstream repository, last integrated SHA, `develop` branch, and stable-major stopping point (v4). `python scripts/upstream_status.py` checks the official GitHub latest stable release and reports the ref to integrate. It does not modify the checkout or deploy anything.
+
+The requested daily maintenance is scheduled in this Codex chat for 08:00 Pacific/Auckland. It checks upstream, integrates changes in isolation, validates the fork, commits successful updates, and stops nightly tracking after successfully integrating the first stable v4 release. Local scheduled work depends on Codex and this workspace being available. Running containers are not automatically replaced.
+
+This checkout has an `upstream` remote but no published GitHub fork or image registry. To distribute images, publish the corresponding modified source under the existing GPL-3.0 license and retain upstream notices.
+
+## Development and validation
+
+Use the SDK in `global.json`, Node 24, Yarn 1, Python 3.11+, and PowerShell 7. On Windows x64 or Linux x64:
+
+```powershell
+pwsh -File scripts/validate.ps1 -Container
+```
+
+The validation script builds the platform library and core tests, runs the affected Lidarr and Spotarr tests, checks upgrade/maintenance logic, lints the UI, and builds the frontend and optional container. Test results go to `.local/test-results`. It does not connect to your media services.
+
+Initial validation: 177 .NET tests; container startup and upgrade with a verified backup; SQLite integrity; UI save/reload of one selected song out of three synthetic tracks; production frontend build and lint. The upstream test suite as a whole has not been run.
