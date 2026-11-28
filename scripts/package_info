@@ -1,0 +1,5 @@
+PackageVersion=spotarr-local
+PackageAuthor=Spotarr contributors
+UpdateMethod=Docker
+UpdateMethodMessage=Rebuild the Spotarr image to update. Upstream Lidarr binaries do not include song selection.
+Branch=nightly

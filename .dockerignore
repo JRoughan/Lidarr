@@ -1,0 +1,16 @@
+.git
+.local
+.venv
+node_modules
+_output
+_temp
+_tests
+_artifacts
+_cache
+config
+data
+TestResults
+**/bin
+**/obj
+*.db*
+.env

@@ -168,3 +168,10 @@ dotnet-tools.json
 
 # Ignore Jetbrains IntelliJ Workspace Directories
 .idea/
+
+# Spotarr local configuration and development tools
+.local/
+.venv/
+.env
+data/
+scripts/__pycache__/

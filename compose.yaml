@@ -1,0 +1,22 @@
+services:
+  spotarr:
+    build: .
+    image: spotarr:local
+    container_name: spotarr
+    restart: unless-stopped
+    init: true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "${SPOTARR_BIND:-127.0.0.1}:8686:8686"
+    environment:
+      TZ: "${TZ:-Pacific/Auckland}"
+    volumes:
+      - spotarr_config:/config
+      # Mount the same media tree in qBittorrent and Plex. This permits hardlinks.
+      - "${MEDIA_ROOT:-./data}:/data"
+    stop_grace_period: 60s
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  spotarr_config:
