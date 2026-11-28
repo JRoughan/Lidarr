@@ -139,7 +139,67 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
                                                 .AddQueryParam("hash", hash);
             var response = ProcessRequest<List<QBittorrentTorrentFile>>(request, settings);
 
+            for (var i = 0; i < response.Count; i++)
+            {
+                response[i].Index = i;
+            }
+
             return response;
+        }
+
+        public void AddSelectiveTorrent(string hash, string name, byte[] content, string magnet, TorrentSeedConfiguration seedConfiguration, QBittorrentSettings settings)
+        {
+            var version = GetApiVersion(settings);
+            if (version < new Version(2, 8, 15))
+            {
+                throw new DownloadClientException("Selective downloads require qBittorrent 4.6 or newer");
+            }
+
+            var request = BuildRequest(settings).Resource("/api/v2/torrents/add").Post()
+                .AddFormParameter("category", settings.MusicCategory)
+                .AddFormParameter("tags", "spotarr-" + hash.ToLowerInvariant())
+                .AddFormParameter("contentLayout", "Original")
+                .AddFormParameter(version >= new Version(2, 11, 0) ? "stopped" : "paused", magnet == null)
+                .AddFormParameter("stopCondition", magnet == null ? "None" : "MetadataReceived");
+            if (magnet != null)
+            {
+                request.AddFormParameter("urls", magnet);
+            }
+            else
+            {
+                request.AddFormUpload("torrents", name, content);
+            }
+
+            if (seedConfiguration != null)
+            {
+                AddTorrentSeedingFormParameters(request, seedConfiguration);
+            }
+
+            if (ProcessRequest(request, settings) == "Fails.")
+            {
+                throw new DownloadClientException("qBittorrent rejected the selective torrent");
+            }
+        }
+
+        public void SetTorrentStopped(string hash, bool stopped, QBittorrentSettings settings)
+        {
+            var modern = GetApiVersion(settings) >= new Version(2, 11, 0);
+            var action = stopped ? (modern ? "stop" : "pause") : (modern ? "start" : "resume");
+            ProcessRequest(BuildRequest(settings).Resource("/api/v2/torrents/" + action).Post()
+                .AddFormParameter("hashes", hash.ToLowerInvariant()), settings);
+        }
+
+        public void SetFilePriority(string hash, List<int> indices, int priority, QBittorrentSettings settings)
+        {
+            if (indices.Count == 0)
+            {
+                return;
+            }
+
+            ProcessRequest(BuildRequest(settings).Resource("/api/v2/torrents/filePrio").Post()
+                .AddFormParameter("hash", hash.ToLowerInvariant())
+                .AddFormParameter("id", string.Join("|", indices))
+                .AddFormParameter("priority", priority), settings);
         }
 
         public void AddTorrentFromUrl(string torrentUrl, TorrentSeedConfiguration seedConfiguration, QBittorrentSettings settings)

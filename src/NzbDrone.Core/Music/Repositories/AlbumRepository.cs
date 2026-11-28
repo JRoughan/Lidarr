@@ -100,6 +100,7 @@ namespace NzbDrone.Core.Music
                     .Join<AlbumRelease, Track>((r, t) => r.Id == t.AlbumReleaseId)
                     .LeftJoin<Track, TrackFile>((t, f) => t.TrackFileId == f.Id)
                     .Where<TrackFile>(f => f.Id == null)
+                    .Where<Track>(t => t.SpotarrMonitored == true)
                     .Where<AlbumRelease>(r => r.Monitored == true)
                     .Where<Album>(a => a.ReleaseDate <= currentTime)
                     .GroupBy<Album>(x => x.Id)
@@ -126,6 +127,7 @@ namespace NzbDrone.Core.Music
                     .LeftJoin<Track, TrackFile>((t, f) => t.TrackFileId == f.Id)
                     .Where<AlbumRelease>(r => r.Monitored == true)
                     .Where(BuildQualityCutoffWhereClause(qualitiesBelowCutoff))
+                    .Where<Track>(t => t.SpotarrMonitored == true)
                     .GroupBy<Album>(x => x.Id)
                     .GroupBy<Artist>(x => x.SortName);
         }

@@ -95,6 +95,7 @@ namespace NzbDrone.Core.Music
 
             // make sure title is not null
             child.Title = child.Title ?? "Unknown";
+            child.SpotarrMonitored = Spotarr.TrackSelectionService.IsSelected(entity.Album?.Value, child);
         }
 
         protected override void PrepareExistingChild(Track local, Track remote, AlbumRelease entity)
@@ -104,6 +105,8 @@ namespace NzbDrone.Core.Music
             local.ArtistMetadataId = remote.ArtistMetadata.Value.Id;
 
             remote.UseDbFieldsFrom(local);
+            remote.SpotarrMonitored = Spotarr.TrackSelectionService.IsSelected(entity.Album?.Value, remote);
+            local.SpotarrMonitored = remote.SpotarrMonitored;
         }
 
         protected override void AddChildren(List<Track> children)

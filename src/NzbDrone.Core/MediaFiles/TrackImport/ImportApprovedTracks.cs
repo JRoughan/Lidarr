@@ -117,7 +117,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport
                     continue;
                 }
 
-                if (replaceExisting)
+                if (replaceExisting && album.SpotarrSelectedRecordings == null)
                 {
                     RemoveExistingTrackFiles(artist, album);
                 }

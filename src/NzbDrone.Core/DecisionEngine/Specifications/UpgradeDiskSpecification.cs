@@ -46,6 +46,11 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                                                            () => _trackService.TracksWithoutFiles(album.Id).Any(),
                                                            TimeSpan.FromSeconds(30));
                 var trackFiles = _mediaFileService.GetFilesByAlbum(album.Id);
+                if (album.SpotarrSelectedRecordings != null)
+                {
+                    var selectedFileIds = _trackService.GetTracksByAlbum(album.Id).Where(t => t.SpotarrMonitored).Select(t => t.TrackFileId).ToHashSet();
+                    trackFiles = trackFiles.Where(f => selectedFileIds.Contains(f.Id)).ToList();
+                }
 
                 if (!tracksMissing && trackFiles.Any())
                 {

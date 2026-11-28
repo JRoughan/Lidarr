@@ -6,6 +6,7 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
     // torrent properties from the list returned by /query/torrents
     public class QBittorrentTorrent
     {
+        public string Tags { get; set; }
         public string Hash { get; set; } // Torrent hash
 
         public string Name { get; set; } // Torrent name
@@ -62,5 +63,9 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
     public class QBittorrentTorrentFile
     {
         public string Name { get; set; }
+        public int Index { get; set; }
+        public long Size { get; set; }
+        public double Progress { get; set; }
+        public int Priority { get; set; }
     }
 }

@@ -99,7 +99,8 @@ namespace NzbDrone.Core.Music
                          .Join<Track, AlbumRelease>((t, r) => t.AlbumReleaseId == r.Id)
                          .LeftJoin<Track, TrackFile>((t, f) => t.TrackFileId == f.Id)
                          .Where<AlbumRelease>(r => r.Monitored == true && r.AlbumId == albumId)
-                         .Where<TrackFile>(x => x.Id == null));
+                         .Where<TrackFile>(x => x.Id == null)
+                         .Where<Track>(x => x.SpotarrMonitored == true));
 #pragma warning restore CS0472
         }
 

@@ -26,7 +26,9 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Specifications
             // strict when a new download
             if (item.NewDownload)
             {
-                dist = item.Distance.NormalizedDistance();
+                dist = item.AlbumRelease.Album.Value.SpotarrSelectedRecordings == null
+                    ? item.Distance.NormalizedDistance()
+                    : item.Distance.NormalizedDistanceExcluding(new List<string> { "missing_tracks" });
                 reasons = item.Distance.Reasons;
                 if (dist > _albumThreshold)
                 {

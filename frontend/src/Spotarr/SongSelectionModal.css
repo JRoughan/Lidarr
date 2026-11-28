@@ -1,0 +1,44 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.song {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--borderColor);
+  cursor: pointer;
+}
+
+.number {
+  min-width: 40px;
+  opacity: 0.6;
+}
+
+.title {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 240px);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--borderColor);
+  overflow-wrap: anywhere;
+}
+
+.select {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--borderColor);
+  border-radius: 4px;
+  background: var(--inputBackgroundColor);
+  color: var(--textColor);
+}

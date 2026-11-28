@@ -44,6 +44,8 @@ namespace NzbDrone.Core.Music
         public string CleanTitle { get; set; }
         public int ProfileId { get; set; }
         public bool Monitored { get; set; }
+        // null retains Lidarr's whole-release behavior; an empty list requests no songs.
+        public List<string> SpotarrSelectedRecordings { get; set; }
         public bool AnyReleaseOk { get; set; }
         public DateTime? LastInfoSync { get; set; }
         public DateTime Added { get; set; }
@@ -94,6 +96,7 @@ namespace NzbDrone.Core.Music
             ArtistMetadataId = other.ArtistMetadataId;
             ProfileId = other.ProfileId;
             Monitored = other.Monitored;
+            SpotarrSelectedRecordings = other.SpotarrSelectedRecordings;
             AnyReleaseOk = other.AnyReleaseOk;
             LastInfoSync = other.LastInfoSync;
             LastSearchTime = other.LastSearchTime;

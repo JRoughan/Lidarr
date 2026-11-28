@@ -14,6 +14,7 @@ using NzbDrone.Core.Localization;
 using NzbDrone.Core.MediaFiles.TorrentInfo;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.RemotePathMappings;
+using NzbDrone.Core.Spotarr;
 using NzbDrone.Core.Validation;
 
 namespace NzbDrone.Core.Download.Clients.QBittorrent
@@ -21,6 +22,7 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
     public class QBittorrent : TorrentClientBase<QBittorrentSettings>
     {
         private readonly IQBittorrentProxySelector _proxySelector;
+        private readonly ISelectiveDownloadService _selectiveDownloads;
         private readonly ICached<SeedingTimeCacheEntry> _seedingTimeCache;
 
         private class SeedingTimeCacheEntry
@@ -38,10 +40,12 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
                            ICacheManager cacheManager,
                            ILocalizationService localizationService,
                            IBlocklistService blocklistService,
+                           ISelectiveDownloadService selectiveDownloads,
                            Logger logger)
             : base(torrentFileInfoReader, httpClient, configService, diskProvider, remotePathMappingService, localizationService, blocklistService, logger)
         {
             _proxySelector = proxySelector;
+            _selectiveDownloads = selectiveDownloads;
 
             _seedingTimeCache = cacheManager.GetCache<SeedingTimeCacheEntry>(GetType(), "seedingTime");
         }
@@ -51,6 +55,13 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
 
         public override void MarkItemAsImported(DownloadClientItem downloadClientItem)
         {
+            var selection = _selectiveDownloads.Find(Definition.Id, downloadClientItem.DownloadId);
+            if (selection != null)
+            {
+                selection.State = "imported";
+                _selectiveDownloads.Save(selection);
+            }
+
             // set post-import category
             if (Settings.MusicImportedCategory.IsNotNullOrWhiteSpace() &&
                 Settings.MusicImportedCategory != Settings.MusicCategory)
@@ -73,6 +84,11 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
             if (!Proxy.GetConfig(Settings).DhtEnabled && !magnetLink.Contains("&tr="))
             {
                 throw new NotSupportedException("Magnet Links without trackers not supported if DHT is disabled");
+            }
+
+            if (TryAddSelective(remoteAlbum, hash, null, null, magnetLink))
+            {
+                return hash;
             }
 
             var setShareLimits = remoteAlbum.SeedConfiguration != null && (remoteAlbum.SeedConfiguration.Ratio.HasValue || remoteAlbum.SeedConfiguration.SeedTime.HasValue);
@@ -132,6 +148,11 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
 
         protected override string AddFromTorrentFile(RemoteAlbum remoteAlbum, string hash, string filename, byte[] fileContent)
         {
+            if (TryAddSelective(remoteAlbum, hash, filename, fileContent, null))
+            {
+                return hash;
+            }
+
             var setShareLimits = remoteAlbum.SeedConfiguration != null && (remoteAlbum.SeedConfiguration.Ratio.HasValue || remoteAlbum.SeedConfiguration.SeedTime.HasValue);
             var addHasSetShareLimits = setShareLimits && ProxyApiVersion >= new Version(2, 8, 1);
             var isRecentAlbum = remoteAlbum.IsRecentAlbum();
@@ -214,6 +235,61 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
         }
 
         public override string Name => "qBittorrent";
+
+        private bool TryAddSelective(RemoteAlbum album, string hash, string name, byte[] content, string magnet)
+        {
+            if (album.Albums == null || !album.Albums.Any(a => a.SpotarrSelectedRecordings != null))
+            {
+                return false;
+            }
+
+            if (ProxyApiVersion < new Version(2, 8, 15))
+            {
+                throw new DownloadClientException("Selective downloads require qBittorrent 4.6 or newer");
+            }
+
+            if (Proxy.IsTorrentLoaded(hash.ToLowerInvariant(), Settings))
+            {
+                throw new DownloadClientException("This torrent already exists in qBittorrent. Spotarr will not change an existing torrent's priorities. Use its existing download or choose another release.");
+            }
+
+            _selectiveDownloads.Prepare(Definition.Id, hash, album.Release.Title, album.Albums);
+            Proxy.AddSelectiveTorrent(hash, name, content, magnet, album.SeedConfiguration, Settings);
+            return true;
+        }
+
+        public List<QBittorrentTorrentFile> GetSelectedDownloadFiles(string hash)
+        {
+            VerifySelectiveOwnership(hash);
+            return Proxy.GetTorrentFiles(hash, Settings);
+        }
+
+        public void SelectDownloadFiles(string hash, List<SelectedFile> files, bool fullAlbum)
+        {
+            VerifySelectiveOwnership(hash);
+            var download = _selectiveDownloads.Find(Definition.Id, hash);
+            if (download == null || download.State == "imported")
+            {
+                throw new DownloadClientException("This download is not awaiting song selection");
+            }
+
+            _selectiveDownloads.Select(download, files, fullAlbum, Proxy, Settings);
+        }
+
+        private void VerifySelectiveOwnership(string hash)
+        {
+            var torrent = Proxy.GetTorrents(Settings).SingleOrDefault(t => t.Hash.Equals(hash, StringComparison.OrdinalIgnoreCase));
+            if (torrent == null || !OwnsSelection(torrent))
+            {
+                throw new DownloadClientException("Torrent is missing or no longer has its Spotarr ownership tag and category");
+            }
+        }
+
+        private bool OwnsSelection(QBittorrentTorrent torrent)
+        {
+            return (torrent.Category == Settings.MusicCategory || torrent.Category == Settings.MusicImportedCategory) &&
+                (torrent.Tags ?? string.Empty).Split(',').Any(t => t.Trim() == "spotarr-" + torrent.Hash.ToLowerInvariant());
+        }
 
         public override IEnumerable<DownloadClientItem> GetItems()
         {
@@ -311,6 +387,43 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
                         break;
                 }
 
+                var selection = _selectiveDownloads.Find(Definition.Id, torrent.Hash);
+                if (selection != null && selection.State != "imported")
+                {
+                    try
+                    {
+                        if (!OwnsSelection(torrent))
+                        {
+                            throw new DownloadClientException("Torrent no longer has its Spotarr ownership tag and category");
+                        }
+
+                        _selectiveDownloads.Process(selection, Proxy, Settings);
+                        selection = _selectiveDownloads.Find(Definition.Id, torrent.Hash);
+                        if (selection.State != "selected")
+                        {
+                            item.Status = DownloadItemStatus.Warning;
+                            item.Message = selection.Message ?? "Waiting for torrent metadata and song selection";
+                            item.CanMoveFiles = item.CanBeRemoved = false;
+                        }
+                        else if (item.Status == DownloadItemStatus.Completed)
+                        {
+                            // A zero-priority torrent can look complete. Check the selected files themselves.
+                            var files = Proxy.GetTorrentFiles(torrent.Hash, Settings);
+                            if (selection.Files.Any(selected => !files.Any(f => f.Index == selected.Index && f.Name == selected.Name && f.Progress >= 1)))
+                            {
+                                item.Status = DownloadItemStatus.Downloading;
+                                item.CanMoveFiles = item.CanBeRemoved = false;
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        item.Status = DownloadItemStatus.Warning;
+                        item.Message = "Spotarr file selection needs attention: " + ex.Message;
+                        item.CanMoveFiles = item.CanBeRemoved = false;
+                    }
+                }
+
                 if (version >= new Version("2.6.1") && item.Status == DownloadItemStatus.Completed)
                 {
                     // root_path arrived in qBittorrent 5.0 (API 2.11.2). It is the torrent's top folder,
@@ -346,6 +459,7 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
         public override void RemoveItem(DownloadClientItem item, bool deleteData)
         {
             Proxy.RemoveTorrent(item.DownloadId.ToLower(), deleteData, Settings);
+            _selectiveDownloads.Forget(Definition.Id, item.DownloadId);
         }
 
         public override DownloadClientItem GetImportItem(DownloadClientItem item, DownloadClientItem previousImportAttempt)

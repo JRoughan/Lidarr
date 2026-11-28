@@ -35,6 +35,11 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                 return true;
             }
 
+            if (trackedDownload.RemoteAlbum.Albums.Any(a => a.SpotarrSelectedRecordings != null))
+            {
+                return Spotarr.SelectedImportCompletion.IsComplete(trackedDownload.RemoteAlbum.Albums, historyItems);
+            }
+
             var allAlbumsImportedInHistory = trackedDownload.RemoteAlbum.Albums.All(album =>
             {
                 var lastHistoryItem = historyItems.FirstOrDefault(h => h.AlbumId == album.Id);

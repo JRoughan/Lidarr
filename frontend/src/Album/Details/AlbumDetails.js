@@ -26,6 +26,8 @@ import Tooltip from 'Components/Tooltip/Tooltip';
 import { align, icons, kinds, sizes, tooltipPositions } from 'Helpers/Props';
 import OrganizePreviewModalConnector from 'Organize/OrganizePreviewModalConnector';
 import RetagPreviewModalConnector from 'Retag/RetagPreviewModalConnector';
+import DownloadSelectionModal from 'Spotarr/DownloadSelectionModal';
+import SongSelectionModal from 'Spotarr/SongSelectionModal';
 import TrackFileEditorModal from 'TrackFile/Editor/TrackFileEditorModal';
 import formatBytes from 'Utilities/Number/formatBytes';
 import translate from 'Utilities/String/translate';
@@ -78,6 +80,8 @@ class AlbumDetails extends Component {
     super(props, context);
 
     this.state = {
+      isSongSelectionOpen: false,
+      isDownloadSelectionOpen: false,
       isOrganizeModalOpen: false,
       isRetagModalOpen: false,
       isArtistHistoryModalOpen: false,
@@ -286,6 +290,13 @@ class AlbumDetails extends Component {
               iconName={icons.TRACK_FILE}
               isDisabled={!hasTrackFiles}
               onPress={this.onManageTracksPress}
+            />
+
+            <PageToolbarButton label="Choose songs" iconName={icons.TRACK_FILE}
+              onPress={() => this.setState({ isSongSelectionOpen: true })}
+            />
+            <PageToolbarButton label="Download files" iconName={icons.DOWNLOAD}
+              onPress={() => this.setState({ isDownloadSelectionOpen: true })}
             />
 
             <PageToolbarButton
@@ -613,6 +624,13 @@ class AlbumDetails extends Component {
             artistId={artist.id}
             albumId={id}
             onModalClose={this.onOrganizeModalClose}
+          />
+
+          <SongSelectionModal albumId={id} isOpen={this.state.isSongSelectionOpen}
+            onModalClose={() => this.setState({ isSongSelectionOpen: false })}
+          />
+          <DownloadSelectionModal albumId={id} isOpen={this.state.isDownloadSelectionOpen}
+            onModalClose={() => this.setState({ isDownloadSelectionOpen: false })}
           />
 
           <RetagPreviewModalConnector

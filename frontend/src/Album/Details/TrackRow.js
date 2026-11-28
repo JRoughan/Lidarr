@@ -31,6 +31,7 @@ class TrackRow extends Component {
       trackFileId,
       absoluteTrackNumber,
       title,
+      monitored,
       duration,
       trackFilePath,
       trackFileSize,
@@ -83,6 +84,7 @@ class TrackRow extends Component {
                   className={styles.title}
                 >
                   {title}
+                  {monitored === false ? ' (ignored)' : ''}
                 </TableRowCell>
               );
             }
@@ -225,6 +227,7 @@ TrackRow.propTypes = {
   trackNumber: PropTypes.string.isRequired,
   absoluteTrackNumber: PropTypes.number,
   title: PropTypes.string.isRequired,
+  monitored: PropTypes.bool,
   duration: PropTypes.number.isRequired,
   isSaving: PropTypes.bool,
   trackFilePath: PropTypes.string,

@@ -19,6 +19,11 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
 
         public virtual Decision IsSatisfiedBy(RemoteAlbum subject, SearchCriteriaBase searchCriteria)
         {
+            if (subject.Albums.Any() && subject.Albums.All(a => a.SpotarrSelectedRecordings != null && a.SpotarrSelectedRecordings.Count == 0))
+            {
+                return Decision.Reject("No songs are selected in Spotarr");
+            }
+
             if (searchCriteria != null)
             {
                 if (!searchCriteria.MonitoredEpisodesOnly)

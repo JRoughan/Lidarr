@@ -12,6 +12,21 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
     // API https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-Documentation
     public class QBittorrentProxyV1 : IQBittorrentProxy
     {
+        public void AddSelectiveTorrent(string hash, string name, byte[] content, string magnet, TorrentSeedConfiguration seedConfiguration, QBittorrentSettings settings)
+        {
+            throw new NotSupportedException("Selective downloads require qBittorrent 4.6 or newer");
+        }
+
+        public void SetTorrentStopped(string hash, bool stopped, QBittorrentSettings settings)
+        {
+            throw new NotSupportedException("Selective downloads require qBittorrent 4.6 or newer");
+        }
+
+        public void SetFilePriority(string hash, List<int> indices, int priority, QBittorrentSettings settings)
+        {
+            throw new NotSupportedException("Selective downloads require qBittorrent 4.6 or newer");
+        }
+
         private readonly IHttpClient _httpClient;
         private readonly Logger _logger;
         private readonly ICached<Dictionary<string, string>> _authCookieCache;

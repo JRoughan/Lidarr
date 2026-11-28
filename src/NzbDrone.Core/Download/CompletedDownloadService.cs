@@ -189,6 +189,19 @@ namespace NzbDrone.Core.Download
 
         public bool VerifyImport(TrackedDownload trackedDownload, List<ImportResult> importResults)
         {
+            if (trackedDownload.RemoteAlbum.Albums.Any(a => a.SpotarrSelectedRecordings != null))
+            {
+                var history = _historyService.FindByDownloadId(trackedDownload.DownloadItem.DownloadId);
+                if (!Spotarr.SelectedImportCompletion.IsComplete(trackedDownload.RemoteAlbum.Albums, history, importResults))
+                {
+                    return false;
+                }
+
+                trackedDownload.State = TrackedDownloadState.Imported;
+                _eventAggregator.PublishEvent(new DownloadCompletedEvent(trackedDownload, trackedDownload.RemoteAlbum.Artist.Id));
+                return true;
+            }
+
             var allTracksImported =
                 (importResults.Any() && importResults.All(c => c.Result == ImportResultType.Imported)) ||
                 importResults.Where(c => c.Result == ImportResultType.Imported)
