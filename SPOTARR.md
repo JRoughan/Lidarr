@@ -58,6 +58,8 @@ For rollback, stop Spotarr, save the current config separately, and restore an a
 
 `spotarr-upstream.json` records the upstream repository, last integrated SHA, `develop` branch, and stable-major stopping point (v4). `python scripts/upstream_status.py` checks the official GitHub latest stable release and reports the ref to integrate. It does not modify the checkout or deploy anything.
 
+The 2026-11-29 maintenance run integrated `9ffdbf5bdfcbc78fd456ac9eae33d49877d37f91`, which decodes HTML entities in RSS release titles. Stable v4 was not yet published, so nightly tracking continues. The candidate passed validation and an isolated container upgrade/restart with synthetic song selections and a verified backup. The running user container was not replaced.
+
 The requested daily maintenance is scheduled in this Codex chat for 08:00 Pacific/Auckland. It checks upstream, integrates changes in isolation, validates the fork, commits successful updates, and stops nightly tracking after successfully integrating the first stable v4 release. Local scheduled work depends on Codex and this workspace being available. Running containers are not automatically replaced.
 
 This checkout has an `upstream` remote but no published GitHub fork or image registry. To distribute images, publish the corresponding modified source under the existing GPL-3.0 license and retain upstream notices.
@@ -72,4 +74,4 @@ pwsh -File scripts/validate.ps1 -Container
 
 The validation script builds the platform library and core tests, runs the affected Lidarr and Spotarr tests, checks upgrade/maintenance logic, lints the UI, and builds the frontend and optional container. Test results go to `.local/test-results`. It does not connect to your media services.
 
-Validation: 192 focused .NET tests; container startup and upgrade with a verified backup; SQLite integrity; production frontend build and lint. Live catalog testing verified direct song search, automatic artist/album creation, exactly one monitored song on first add, and duplicate-add protection. Browser testing verified adding a second song preserves the first and both survive reload. Earlier checks covered album-page selection of one song out of three synthetic tracks. The upstream test suite as a whole has not been run.
+Validation: 208 focused .NET tests, including the upstream RSS parser fixture; six upgrade/maintenance tests; container startup, upgrade, and restart with a verified backup; SQLite integrity; production frontend build and lint. Live catalog testing verified direct song search, automatic artist/album creation, exactly one monitored song on first add, and duplicate-add protection. Browser testing verified adding a second song preserves the first and both survive reload. Earlier checks covered album-page selection of one song out of three synthetic tracks. The upstream test suite as a whole has not been run.
