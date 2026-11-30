@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/Lidarr/Lidarr.git",
   "branch": "develop",
-  "baseCommit": "9ffdbf5bdfcbc78fd456ac9eae33d49877d37f91",
+  "baseCommit": "fddd87f9a2eef3d5abfc6173d62cae15e41926ba",
   "channel": "nightly",
   "stopAtStableMajor": 4,
   "policy": "Merge upstream develop daily until a stable v4 release is published; then integrate that release and stop nightly tracking. Never install stock Lidarr binaries over Spotarr."
