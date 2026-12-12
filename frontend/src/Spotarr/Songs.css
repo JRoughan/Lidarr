@@ -96,6 +96,10 @@
   font-size: 12px;
 }
 
+.filePath {
+  overflow-wrap: anywhere;
+}
+
 .actions,
 .paging {
   display: flex;

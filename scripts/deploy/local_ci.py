@@ -183,6 +183,7 @@ def smoke(settings, image, previous):
             run('docker', 'exec', name, 'python3', '/tmp/check.py', 'persist')
             run('docker', 'restart', '--timeout', '30', name)
             run('docker', 'exec', name, 'python3', '/tmp/check.py', 'persist')
+            run('docker', 'exec', name, 'python3', '/tmp/check.py', 'delete')
             stop()
         finally:
             if existing_container(name, settings):

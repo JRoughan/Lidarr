@@ -22,11 +22,11 @@ for attempt in range(90):
 key = ET.parse(config / 'config.xml').findtext('ApiKey')
 
 
-def api(path, data=None):
+def api(path, data=None, method=None):
     request = urllib.request.Request('http://localhost:8686/api/v1/' + path,
         headers={'X-Api-Key': key, 'Content-Type': 'application/json'},
         data=json.dumps(data).encode() if data is not None else None,
-        method='PUT' if data is not None else 'GET')
+        method=method or ('PUT' if data is not None else 'GET'))
     with urllib.request.urlopen(request, timeout=15) as response:
         body = response.read()
         return json.loads(body) if body else None
@@ -45,6 +45,33 @@ if mode == 'persist':
     assert host['instanceName'] == 'Spotarr'
 if mode == 'ready':
     print('PASS startup, schema integrity, Docker updater')
+    sys.exit(0)
+if mode == 'delete':
+    # Only synthetic files in the smoke container's tmpfs, with no media mount.
+    music = Path('/data/music/Spotarr Test Artist')
+    music.mkdir(parents=True, exist_ok=True)
+    first, second = music / 'first.flac', music / 'second.flac'
+    first.write_bytes(b'disposable first song')
+    second.write_bytes(b'disposable second song')
+    with sqlite3.connect(config / 'lidarr.db') as db:
+        for number, path in ((1, first), (2, second)):
+            db.execute('INSERT INTO TrackFiles(Id,AlbumId,Path,Quality,Size,DateAdded,Modified) VALUES(?,1,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)',
+                       (number, str(path), '{"quality":6,"revision":{"version":1,"real":0,"isRepack":false}}', path.stat().st_size))
+            db.execute('UPDATE Tracks SET TrackFileId=? WHERE Id=?', (number, number))
+    songs = api('spotarr/song')
+    assert len(songs) == 2 and sum(s['monitored'] for s in songs) == 1
+    try:
+        api('spotarr/song/1/file?trackFileId=99', method='DELETE')
+        raise AssertionError('Stale file selection was accepted')
+    except urllib.error.HTTPError as error:
+        assert error.code == 400
+    assert first.exists() and second.exists()
+    api('spotarr/song/1/file?trackFileId=1', method='DELETE')
+    assert not first.exists() and second.exists()
+    songs = api('spotarr/song')
+    assert len(songs) == 1 and songs[0]['title'] == 'Second Song' and songs[0]['hasFile'] and not songs[0]['monitored']
+    assert not any(t['monitored'] for t in api('track?albumId=1'))
+    print('PASS existing unmonitored files, stale deletion rejection, individual deletion and remaining file preservation')
     sys.exit(0)
 if mode == 'select':
     api('track/selection', {'albumId': 1, 'trackIds': [1]})

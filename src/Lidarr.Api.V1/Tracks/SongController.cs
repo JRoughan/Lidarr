@@ -50,5 +50,18 @@ namespace Lidarr.Api.V1.Tracks
 
         [HttpDelete("{trackId:int}")]
         public void Ignore(int trackId) => _library.Ignore(trackId);
+
+        [HttpDelete("{trackId:int}/file")]
+        public void DeleteFile(int trackId, [FromQuery] int trackFileId)
+        {
+            try
+            {
+                _library.DeleteFile(trackId, trackFileId);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new BadRequestException(ex.Message);
+            }
+        }
     }
 }

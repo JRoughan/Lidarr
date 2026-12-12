@@ -5,6 +5,7 @@ interface CssExports {
   'check': string;
   'content': string;
   'field': string;
+  'filePath': string;
   'hint': string;
   'intro': string;
   'libraryHeading': string;

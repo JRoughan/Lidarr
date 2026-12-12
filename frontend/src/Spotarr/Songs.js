@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Alert from 'Components/Alert';
 import Button from 'Components/Link/Button';
 import Link from 'Components/Link/Link';
 import SpinnerButton from 'Components/Link/SpinnerButton';
 import LoadingIndicator from 'Components/Loading/LoadingIndicator';
+import ConfirmModal from 'Components/Modal/ConfirmModal';
 import PageContent from 'Components/Page/PageContent';
 import PageContentBody from 'Components/Page/PageContentBody';
 import { kinds } from 'Helpers/Props';
@@ -34,6 +35,7 @@ function Songs() {
   const [filter, setFilter] = useState('');
   const [page, setPage] = useState(0);
   const [downloadAlbum, setDownloadAlbum] = useState(null);
+  const [deleteSong, setDeleteSong] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -106,7 +108,32 @@ function Songs() {
     }
   }
 
-  const wanted = new Set(library.map((song) => song.recordingId));
+  const deleteFile = useCallback(async() => {
+    if (busy) {
+      return;
+    }
+    setBusy(deleteSong.recordingId);
+    setError(null);
+    try {
+      await api(`/spotarr/song/${deleteSong.trackId}/file?trackFileId=${deleteSong.trackFileId}`, { method: 'DELETE' });
+      setNotice(`Deleted “${deleteSong.title}” from the shared music folder and stopped monitoring it in Spotarr.`);
+      setDeleteSong(null);
+      setLibrary(await api('/spotarr/song'));
+    } catch (xhr) {
+      setDeleteSong(null);
+      setError(message(xhr, 'Unable to delete this song. Refresh your songs before trying again.'));
+    } finally {
+      setBusy(null);
+    }
+  }, [busy, deleteSong]);
+
+  const cancelDelete = useCallback(() => {
+    if (!busy) {
+      setDeleteSong(null);
+    }
+  }, [busy]);
+
+  const wanted = new Set(library.filter((song) => song.monitored || song.hasFile).map((song) => song.recordingId));
   const filtered = library.filter((song) => `${song.title} ${song.artist}`.toLowerCase().includes(filter.toLowerCase()));
   const pageCount = Math.max(1, Math.ceil(filtered.length / 30));
   const currentPage = Math.min(page, pageCount - 1);
@@ -226,6 +253,7 @@ function Songs() {
               }}
               >Refresh</Button>
             </div>
+            <p className={styles.hint}>Downloaded songs and songs you are monitoring. Ignore keeps the file; Delete file removes it from the shared music folder.</p>
             {loading ? <LoadingIndicator /> : null}
             {!loading && !library.length ? <p>Your library starts with a song. Search above to add your first one.</p> : null}
             {!loading && library.length > 0 && !filtered.length ? <p>No songs match your filter.</p> : null}
@@ -234,11 +262,16 @@ function Songs() {
                 <div className={styles.song}><strong>{song.title}</strong><span>{song.artist}</span>
                   <Link className={styles.hint} to={`/album/${song.albumForeignId}`}>{song.albumTitle}</Link>
                 </div>
-                <span className={styles.status}>{song.hasFile ? 'In library' : 'Wanted'}{song.artistMonitored ? '' : ' · RSS paused'}</span>
+                <span className={styles.status}>{song.hasFile ? 'In library' : 'Wanted'}{song.monitored ? '' : ' · Not monitored'}{song.monitored && !song.artistMonitored ? ' · RSS paused' : ''}</span>
                 <div className={styles.actions}>
-                  <Button isDisabled={!!busy} onPress={() => changeSong(song, 'search')}>Search</Button>
-                  <Button onPress={() => setDownloadAlbum(song.albumId)}>Download files</Button>
-                  <Button isDisabled={!!busy} onPress={() => changeSong(song, 'ignore')}>Ignore</Button>
+                  {song.monitored ? <Button isDisabled={!!busy} onPress={() => changeSong(song, 'search')}>Search</Button> : null}
+                  {song.monitored ? <Button onPress={() => setDownloadAlbum(song.albumId)}>Download files</Button> : null}
+                  {song.monitored ? <Button isDisabled={!!busy} onPress={() => changeSong(song, 'ignore')}>Ignore</Button> : null}
+                  {song.hasFile ? (
+                    <Button kind={kinds.DANGER} isDisabled={!!busy}
+                      onPress={() => setDeleteSong(song)}
+                    >Delete file</Button>
+                  ) : null}
                 </div>
               </div>
             ))}
@@ -253,6 +286,19 @@ function Songs() {
         {downloadAlbum ? (
           <DownloadSelectionModal albumId={downloadAlbum} isOpen={true}
             onModalClose={() => setDownloadAlbum(null)}
+          />
+        ) : null}
+        {deleteSong ? (
+          <ConfirmModal isOpen={true} kind={kinds.DANGER}
+            title="Delete song file?"
+            confirmLabel="Delete file" isSpinning={!!busy}
+            message={<div>
+              <p>Delete “{deleteSong.title}” by {deleteSong.artist}?</p>
+              <p>This removes the shared file used by Spotarr, Lidarr, and Plex. Your configured recycle bin will be used if enabled.</p>
+              <p>Spotarr will stop monitoring this song. Lidarr has separate monitoring settings and may download it again.</p>
+              <p className={styles.filePath}>{deleteSong.path}</p>
+            </div>}
+            onConfirm={deleteFile} onCancel={cancelDelete}
           />
         ) : null}
       </PageContentBody>

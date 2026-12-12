@@ -5,6 +5,7 @@ using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Core.IndexerSearch;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.Music;
@@ -205,6 +206,41 @@ namespace NzbDrone.Core.Test.Spotarr
             Subject.Add(_request).TrackId.Should().Be(11);
             Mocker.GetMock<IAddAlbumService>().Verify(s => s.AddAlbum(It.IsAny<Album>(), It.IsAny<bool>()), Times.Never);
             Mocker.GetMock<ITrackSelectionService>().Verify(s => s.Select(42, It.Is<List<int>>(ids => ids.SequenceEqual(new[] { 11 })), false));
+        }
+
+        [Test]
+        public void should_ignore_before_deleting_only_the_confirmed_song_file()
+        {
+            ExistingAlbum();
+            _release.Album = _album;
+            _tracks[0].AlbumRelease = _release;
+            _tracks[0].TrackFileId = 123;
+            var file = new TrackFile { Id = 123, Artist = _album.Artist, Path = "/music/Artist/song.flac" };
+            Mocker.GetMock<ITrackService>().Setup(s => s.GetTrack(11)).Returns(_tracks[0]);
+            Mocker.GetMock<ITrackService>().Setup(s => s.GetTracksByFileId(123)).Returns(new List<Track> { _tracks[0] });
+            Mocker.GetMock<IMediaFileService>().Setup(s => s.Get(123)).Returns(file);
+            var order = new List<string>();
+            Mocker.GetMock<ITrackSelectionService>().Setup(s => s.Select(42, It.Is<List<int>>(ids => ids.SequenceEqual(new[] { 12 })), false))
+                .Callback(() => order.Add("ignore"));
+            Mocker.GetMock<IDeleteMediaFiles>().Setup(s => s.DeleteTrackFile(_album.Artist.Value, file))
+                .Callback(() => order.Add("delete"));
+            Subject.DeleteFile(11, 123);
+            order.Should().Equal("ignore", "delete");
+            Mocker.GetMock<IAlbumService>().Verify(s => s.DeleteAlbum(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>()), Times.Never);
+        }
+
+        [TestCase(0, false)]
+        [TestCase(124, false)]
+        [TestCase(123, true)]
+        public void should_reject_stale_file_choices_and_files_containing_other_tracks(int expectedFile, bool shared)
+        {
+            _tracks[0].TrackFileId = 123;
+            Mocker.GetMock<ITrackService>().Setup(s => s.GetTrack(11)).Returns(_tracks[0]);
+            Mocker.GetMock<ITrackService>().Setup(s => s.GetTracksByFileId(123)).Returns(shared ? _tracks : new List<Track> { _tracks[0] });
+            Action delete = () => Subject.DeleteFile(11, expectedFile);
+            delete.Should().Throw<ArgumentException>();
+            Mocker.GetMock<ITrackSelectionService>().Verify(s => s.Select(It.IsAny<int>(), It.IsAny<List<int>>(), It.IsAny<bool>()), Times.Never);
+            Mocker.GetMock<IDeleteMediaFiles>().Verify(s => s.DeleteTrackFile(It.IsAny<Artist>(), It.IsAny<TrackFile>()), Times.Never);
         }
 
         [Test]

@@ -48,6 +48,8 @@ python3 /opt/stacks/media/spotarr/bin/local_ci.py check --retry
 
 The installed controller and smoke scripts in `bin` are the reviewed installer version, not arbitrary scripts pulled on each check. App source updates automatically; changes to the deployment controller itself require a deliberate update of those installed files.
 
+The initial library import merged 2,011 existing music files from Lidarr while preserving Spotarr's new song selections. Only library metadata was copied; audio stays in the shared folder and newly imported albums start unmonitored. The verified pre-import config is under `config/Backups/before-library-import-*.tar.gz`. Subsequent file changes use the normal library watcher/rescan; the two apps do not synchronize monitoring settings. CI tests single-file deletion only against disposable files in its isolated container.
+
 ## Cancel and clean up
 
 Run this over SSH to stop and remove Spotarr, its Compose block, scheduled check, dedicated builder/cache, and locally tagged images:

@@ -4,6 +4,7 @@ using System.Linq;
 using Dapper;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.IndexerSearch;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.Music;
@@ -31,6 +32,9 @@ namespace NzbDrone.Core.Spotarr
         public string Artist { get; set; }
         public string AlbumTitle { get; set; }
         public bool HasFile { get; set; }
+        public int TrackFileId { get; set; }
+        public string Path { get; set; }
+        public bool Monitored { get; set; }
         public bool ArtistMonitored { get; set; }
     }
 
@@ -39,6 +43,7 @@ namespace NzbDrone.Core.Spotarr
         List<LibrarySong> All();
         LibrarySong Add(AddSongRequest request);
         void Ignore(int trackId);
+        void DeleteFile(int trackId, int trackFileId);
     }
 
     public class SongLibraryService : ISongLibraryService
@@ -55,12 +60,14 @@ namespace NzbDrone.Core.Spotarr
         private readonly IRootFolderService _roots;
         private readonly IQualityProfileService _profiles;
         private readonly IManageCommandQueue _commands;
+        private readonly IMediaFileService _files;
+        private readonly IDeleteMediaFiles _deleteFiles;
         private readonly object _gate = new();
 
         public SongLibraryService(IMainDatabase database, ISearchForNewAlbum lookup, IAlbumService albums,
             IAddAlbumService addAlbums, IRefreshAlbumService refresh, IReleaseService releases, ITrackService tracks,
             IArtistService artists, ITrackSelectionService selection, IRootFolderService roots,
-            IQualityProfileService profiles, IManageCommandQueue commands)
+            IQualityProfileService profiles, IManageCommandQueue commands, IMediaFileService files, IDeleteMediaFiles deleteFiles)
         {
             _database = database;
             _lookup = lookup;
@@ -74,6 +81,8 @@ namespace NzbDrone.Core.Spotarr
             _roots = roots;
             _profiles = profiles;
             _commands = commands;
+            _files = files;
+            _deleteFiles = deleteFiles;
         }
 
         public List<LibrarySong> All()
@@ -82,12 +91,16 @@ namespace NzbDrone.Core.Spotarr
             return connection.Query<LibrarySong>(@"
                 SELECT t.""Id"" AS ""TrackId"", a.""Id"" AS ""AlbumId"", a.""ForeignAlbumId"" AS ""AlbumForeignId"",
                     t.""ForeignRecordingId"" AS ""RecordingId"", t.""Title"", m.""Name"" AS ""Artist"",
-                    a.""Title"" AS ""AlbumTitle"", (t.""TrackFileId"" > 0) AS ""HasFile"", ar.""Monitored"" AS ""ArtistMonitored""
+                    a.""Title"" AS ""AlbumTitle"", (f.""Id"" IS NOT NULL) AS ""HasFile"",
+                    COALESCE(f.""Id"", 0) AS ""TrackFileId"", f.""Path"",
+                    (t.""SpotarrMonitored""=TRUE AND a.""Monitored""=TRUE AND r.""Monitored""=TRUE) AS ""Monitored"",
+                    ar.""Monitored"" AS ""ArtistMonitored""
                 FROM ""Tracks"" t JOIN ""AlbumReleases"" r ON t.""AlbumReleaseId""=r.""Id""
                 JOIN ""Albums"" a ON r.""AlbumId""=a.""Id""
                 JOIN ""ArtistMetadata"" m ON t.""ArtistMetadataId""=m.""Id""
                 JOIN ""Artists"" ar ON a.""ArtistMetadataId""=ar.""ArtistMetadataId""
-                WHERE t.""SpotarrMonitored""=TRUE AND a.""Monitored""=TRUE AND r.""Monitored""=TRUE
+                LEFT JOIN ""TrackFiles"" f ON t.""TrackFileId""=f.""Id""
+                WHERE f.""Id"" IS NOT NULL OR (t.""SpotarrMonitored""=TRUE AND a.""Monitored""=TRUE AND r.""Monitored""=TRUE)
                 ORDER BY a.""Added"" DESC, t.""Title"", t.""Id""").ToList();
         }
 
@@ -221,6 +234,29 @@ namespace NzbDrone.Core.Spotarr
                 var tracks = _tracks.GetTracksByReleases(album.AlbumReleases.Value.Select(r => r.Id).ToList());
                 _selection.Select(album.Id, tracks.Where(t => TrackSelectionService.IsSelected(album, t) &&
                     TrackSelectionService.Key(t) != TrackSelectionService.Key(track)).Select(t => t.Id).ToList());
+            }
+        }
+
+        public void DeleteFile(int trackId, int trackFileId)
+        {
+            lock (_gate)
+            {
+                var track = _tracks.GetTrack(trackId);
+                if (trackFileId <= 0 || track.TrackFileId != trackFileId)
+                {
+                    throw new ArgumentException("The song file has changed. Refresh your songs and try again.");
+                }
+
+                if (_tracks.GetTracksByFileId(trackFileId).Any(t => t.Id != trackId))
+                {
+                    throw new ArgumentException("This file contains more than one track. It cannot be deleted as an individual song.");
+                }
+
+                var file = _files.Get(trackFileId);
+                // Save the ignore choice before deleting so RSS cannot immediately replace the file.
+                // Use Lidarr's deletion service to respect the recycle bin and publish normal file events.
+                Ignore(trackId);
+                _deleteFiles.DeleteTrackFile(file.Artist.Value, file);
             }
         }
     }
