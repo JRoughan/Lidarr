@@ -3,6 +3,7 @@
 
 # Explicitly set bash scripts to have unix endings
 *.sh text eol=lf
+scripts/core-test-filter.txt text eol=lf
 distribution/osx/Lidarr text eol=lf
 
 # Custom for Visual Studio
