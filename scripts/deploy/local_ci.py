@@ -400,6 +400,12 @@ def main():
     if args.action == 'status':
         print(json.dumps(read(root / 'state.json'), indent=2))
         return
+    if args.action in ('enable', 'disable'):
+        if args.action == 'enable' and not read(root / 'state.json').get('deployed'):
+            raise RuntimeError('Complete the first deployment before enabling the schedule')
+        # Disabling future checks must remain possible while a build is in flight.
+        configure_cron(root, args.action == 'enable')
+        return
     import fcntl
     with (root / 'ci.lock').open('a') as lock:
         try:
@@ -408,11 +414,7 @@ def main():
             if args.action == 'check':
                 return
             raise RuntimeError('A deployment is active; try again when it finishes') from None
-        if args.action in ('enable', 'disable'):
-            if args.action == 'enable' and not read(root / 'state.json').get('deployed'):
-                raise RuntimeError('Complete the first deployment before enabling the schedule')
-            configure_cron(root, args.action == 'enable')
-        elif args.action == 'remove':
+        if args.action == 'remove':
             remove(settings, args.purge_config)
         else:
             try:
