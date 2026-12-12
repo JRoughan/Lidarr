@@ -23,11 +23,11 @@ namespace Lidarr.Api.V1.Tracks
         public List<LibrarySong> All() => _library.All();
 
         [HttpGet("lookup")]
-        public SongSearchPage Search([FromQuery] string title, [FromQuery] string artist, [FromQuery] int offset = 0)
+        public SongSearchPage Search([FromQuery] string title, [FromQuery] string artist, [FromQuery] int offset = 0, [FromQuery] bool albumReleasesOnly = false)
         {
             try
             {
-                return _search.Search(title, artist, offset);
+                return _search.Search(title, artist, offset, albumReleasesOnly);
             }
             catch (ArgumentException ex)
             {

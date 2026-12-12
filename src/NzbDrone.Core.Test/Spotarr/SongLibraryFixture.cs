@@ -35,7 +35,7 @@ namespace NzbDrone.Core.Test.Spotarr
             _release = new AlbumRelease { Id = 7, AlbumId = 42, Monitored = true, Tracks = _tracks, TrackCount = 2 };
             _album = new Album
             {
-                Title = "Album", ForeignAlbumId = Guid.NewGuid().ToString(),
+                Title = "Album", AlbumType = "Album", ForeignAlbumId = Guid.NewGuid().ToString(),
                 Artist = new Artist { Name = "Artist" }, AlbumReleases = new List<AlbumRelease> { _release }
             };
             _request = new AddSongRequest { RecordingId = Recording, RootFolderId = 1, QualityProfileId = 2 };
@@ -55,6 +55,44 @@ namespace NzbDrone.Core.Test.Spotarr
                 return album;
             });
             Mocker.GetMock<ITrackService>().Setup(s => s.GetTracksByReleases(It.IsAny<List<int>>())).Returns(_tracks);
+        }
+
+        [Test]
+        public void should_add_from_an_album_when_search_was_limited_to_albums()
+        {
+            _request.AlbumReleasesOnly = true;
+            var single = new Album
+            {
+                Title = "Single", AlbumType = "Single", ReleaseDate = DateTime.MinValue,
+                AlbumReleases = _album.AlbumReleases
+            };
+            var live = new Album
+            {
+                Title = "Live", AlbumType = "Album", ReleaseDate = DateTime.MinValue,
+                SecondaryTypes = new List<SecondaryAlbumType> { SecondaryAlbumType.Live },
+                AlbumReleases = _album.AlbumReleases
+            };
+            Mocker.GetMock<ISearchForNewAlbum>().Setup(s => s.SearchForNewAlbumByRecordingIds(It.IsAny<List<string>>()))
+                .Returns(new List<Album> { single, live, _album });
+            Subject.Add(_request).AlbumTitle.Should().Be("Album");
+            Mocker.GetMock<IAddAlbumService>().Verify(s => s.AddAlbum(_album, false), Times.Once);
+        }
+
+        [TestCase("Single", null)]
+        [TestCase("Album", "Live")]
+        [TestCase("Album", "Remix")]
+        public void should_not_silently_fall_back_to_an_excluded_release(string type, string secondary)
+        {
+            _request.AlbumReleasesOnly = true;
+            _album.AlbumType = type;
+            if (secondary != null)
+            {
+                _album.SecondaryTypes.Add(new SecondaryAlbumType { Name = secondary });
+            }
+
+            Action add = () => Subject.Add(_request);
+            add.Should().Throw<ArgumentException>().WithMessage("*Album releases only*");
+            Mocker.GetMock<IAddAlbumService>().Verify(s => s.AddAlbum(It.IsAny<Album>(), It.IsAny<bool>()), Times.Never);
         }
 
         [Test]

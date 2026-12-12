@@ -13,6 +13,7 @@ interface CssExports {
   'row': string;
   'search': string;
   'searchButton': string;
+  'searchOptions': string;
   'section': string;
   'song': string;
   'status': string;

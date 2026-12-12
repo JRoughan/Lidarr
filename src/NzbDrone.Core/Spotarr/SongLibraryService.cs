@@ -18,6 +18,7 @@ namespace NzbDrone.Core.Spotarr
         public int RootFolderId { get; set; }
         public int QualityProfileId { get; set; }
         public bool SearchForSong { get; set; }
+        public bool AlbumReleasesOnly { get; set; }
     }
 
     public class LibrarySong
@@ -92,6 +93,9 @@ namespace NzbDrone.Core.Spotarr
 
         public static bool Matches(Track track, string recordingId) => track.ForeignRecordingId == recordingId || track.OldForeignRecordingIds.Contains(recordingId);
 
+        private static bool IsAlbumRelease(Album album) => string.Equals(album.AlbumType, "Album", StringComparison.OrdinalIgnoreCase) &&
+            !album.SecondaryTypes.Any(t => string.Equals(t.Name, "Live", StringComparison.OrdinalIgnoreCase) || string.Equals(t.Name, "Remix", StringComparison.OrdinalIgnoreCase));
+
         // Retain previous choices and only choose an edition containing all of them.
         public static AlbumRelease ChooseRelease(Album album, string recordingId)
         {
@@ -120,11 +124,12 @@ namespace NzbDrone.Core.Spotarr
 
                 var existingReleases = _releases.GetReleasesByRecordingIds(new List<string> { recordingId });
                 var candidates = existingReleases.Select(r => _albums.GetAlbum(r.AlbumId)).DistinctBy(a => a.Id).ToList();
-                var album = candidates.FirstOrDefault(a => ChooseRelease(a, recordingId) != null);
+                var album = candidates.FirstOrDefault(a => (!request.AlbumReleasesOnly || IsAlbumRelease(a)) && ChooseRelease(a, recordingId) != null);
                 if (album == null)
                 {
                     // Recover an interrupted first add without creating another album or widening monitoring.
                     var pending = _albums.GetAllAlbums().FirstOrDefault(a => !a.Monitored &&
+                        (!request.AlbumReleasesOnly || IsAlbumRelease(a)) &&
                         a.SpotarrSelectedRecordings?.Contains("recording:" + recordingId) == true &&
                         !a.AlbumReleases.Value.Any(r => r.Tracks.Value.Any(t => Matches(t, recordingId))));
                     if (pending != null)
@@ -137,6 +142,7 @@ namespace NzbDrone.Core.Spotarr
                 if (album == null)
                 {
                     album = _lookup.SearchForNewAlbumByRecordingIds(new List<string> { recordingId })
+                        .Where(a => !request.AlbumReleasesOnly || IsAlbumRelease(a))
                         .Where(a => ChooseRelease(a, recordingId) != null)
                         .OrderByDescending(a => a.Id > 0)
                         .ThenBy(a => a.SecondaryTypes.Any(t => t.Name == "Compilation"))
@@ -146,7 +152,9 @@ namespace NzbDrone.Core.Spotarr
 
                 if (album == null)
                 {
-                    throw new ArgumentException("This recording is not available in Lidarr's album metadata yet, or no edition contains your existing song choices. Try another recording version.");
+                    throw new ArgumentException(request.AlbumReleasesOnly
+                        ? "No matching album release is available in Lidarr's metadata. Try another recording or turn off Album releases only."
+                        : "This recording is not available in Lidarr's album metadata yet, or no edition contains your existing song choices. Try another recording version.");
                 }
 
                 var isNew = album.Id == 0;

@@ -17,6 +17,7 @@ const message = (xhr, fallback) => xhr.responseJSON?.message || fallback;
 function Songs() {
   const [title, setTitle] = useState('');
   const [artist, setArtist] = useState('');
+  const [albumReleasesOnly, setAlbumReleasesOnly] = useState(true);
   const [query, setQuery] = useState(null);
   const [results, setResults] = useState(null);
   const [searching, setSearching] = useState(false);
@@ -56,7 +57,7 @@ function Songs() {
     };
   }, []);
 
-  async function search(offset = 0, nextQuery = { title, artist }) {
+  async function search(offset = 0, nextQuery = { title, artist, albumReleasesOnly }) {
     setSearching(true);
     setError(null);
     setQuery(nextQuery);
@@ -75,7 +76,7 @@ function Songs() {
     setNotice(null);
     try {
       const added = await api('/spotarr/song', { method: 'POST', contentType: 'application/json',
-        data: JSON.stringify({ recordingId: song.recordingId, rootFolderId: rootId, qualityProfileId: profileId, searchForSong: searchOnAdd }) });
+        data: JSON.stringify({ recordingId: song.recordingId, rootFolderId: rootId, qualityProfileId: profileId, searchForSong: searchOnAdd, albumReleasesOnly: query.albumReleasesOnly }) });
       setLibrary(await api('/spotarr/song'));
       setNotice(`Added “${added.title}”. ${searchOnAdd ? 'A download search is queued.' : 'The song is now monitored.'}${added.artistMonitored ? '' : ' This artist is unmonitored, so automatic RSS downloads are paused.'}`);
     } catch (xhr) {
@@ -138,6 +139,16 @@ function Songs() {
             >
               {searching ? 'Searching…' : 'Search songs'}
             </button>
+            <div className={styles.searchOptions}>
+              <label className={styles.check}>
+                <input type="checkbox" checked={albumReleasesOnly}
+                  disabled={searching}
+                  onChange={(event) => setAlbumReleasesOnly(event.target.checked)}
+                />
+                Album releases only
+              </label>
+              <span className={styles.hint}>Exclude releases tagged as live or remixes, and recordings marked as live, remixes, or demos.</span>
+            </div>
           </form>
           {error ? <Alert kind={kinds.DANGER}>{error}</Alert> : null}
           {notice ? <Alert kind={kinds.SUCCESS}>{notice}</Alert> : null}
@@ -176,8 +187,8 @@ function Songs() {
           {results && !searching ? (
             <section aria-label="Song search results" className={styles.section}>
               <h2>Search results <span className={styles.hint}>({results.totalRecords})</span></h2>
-              <p className={styles.hint}>Choose the recording you want. Live performances, remixes, and edits appear separately.</p>
-              {results.records.length ? null : <p>No songs found. Try a shorter title or remove the artist filter.</p>}
+              <p className={styles.hint}>{query.albumReleasesOnly ? 'Album releases only. Results depend on MusicBrainz tagging; turn off the filter to find other versions.' : 'All release types. Live performances, remixes, and edits appear separately.'}</p>
+              {results.records.length ? null : <p>No songs found. Try a shorter title, remove the artist filter, or turn off Album releases only.</p>}
               {results.records.map((song) => (
                 <div className={styles.row} key={song.recordingId}>
                   <div className={styles.song}>

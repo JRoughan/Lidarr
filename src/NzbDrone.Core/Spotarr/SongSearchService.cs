@@ -32,7 +32,7 @@ namespace NzbDrone.Core.Spotarr
 
     public interface ISongSearchService
     {
-        SongSearchPage Search(string title, string artist, int offset);
+        SongSearchPage Search(string title, string artist, int offset, bool albumReleasesOnly = false);
     }
 
     public class SongSearchService : ISongSearchService
@@ -46,7 +46,7 @@ namespace NzbDrone.Core.Spotarr
             _cache = cache.GetCache<SongSearchPage>(GetType());
         }
 
-        public static string Query(string title, string artist)
+        public static string Query(string title, string artist, bool albumReleasesOnly = false)
         {
             static string Quote(string value) => "\"" + value.Trim().Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
             if (string.IsNullOrWhiteSpace(title) || title.Trim().Length < 2 || title.Length > 200 || (artist?.Length ?? 0) > 200)
@@ -54,17 +54,20 @@ namespace NzbDrone.Core.Spotarr
                 throw new ArgumentException("Enter a song title between 2 and 200 characters");
             }
 
-            return "recording:" + Quote(title) + (string.IsNullOrWhiteSpace(artist) ? string.Empty : " AND artist:" + Quote(artist)) + " AND video:false";
+            // Filter at the search index so totals, pagination and the cache all use the same scope.
+            // Do not exclude words in the song title: "Live Forever" can be a studio recording.
+            return "recording:" + Quote(title) + (string.IsNullOrWhiteSpace(artist) ? string.Empty : " AND artist:" + Quote(artist)) + " AND video:false" +
+                (albumReleasesOnly ? " AND primarytype:album AND NOT secondarytype:(live OR remix) AND NOT comment:(live OR remix* OR demo)" : string.Empty);
         }
 
-        public SongSearchPage Search(string title, string artist, int offset)
+        public SongSearchPage Search(string title, string artist, int offset, bool albumReleasesOnly = false)
         {
             if (offset < 0 || offset > 1000)
             {
                 throw new ArgumentException("Search offset must be between 0 and 1000");
             }
 
-            var query = Query(title, artist);
+            var query = Query(title, artist, albumReleasesOnly);
             // MusicBrainz score ties are not ordered by popularity. Rank a larger batch before paging.
             var batchOffset = (offset / 100) * 100;
             var batch = _cache.Get(query + "|" + batchOffset, () =>
@@ -74,12 +77,12 @@ namespace NzbDrone.Core.Spotarr
                     .AddQueryParam("limit", 100).AddQueryParam("offset", batchOffset).WithRateLimit(1.1).Build();
                 // Lidarr's dispatcher supplies its versioned application User-Agent.
                 request.RequestTimeout = TimeSpan.FromSeconds(30);
-                return Parse(_http.Get(request).Content, batchOffset);
+                return Parse(_http.Get(request).Content, batchOffset, albumReleasesOnly);
             }, TimeSpan.FromMinutes(10));
             return new SongSearchPage { Offset = offset, TotalRecords = batch.TotalRecords, Records = batch.Records.Skip(offset - batchOffset).Take(25).ToList() };
         }
 
-        public static SongSearchPage Parse(string json, int offset)
+        public static SongSearchPage Parse(string json, int offset, bool albumReleasesOnly = false)
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
@@ -96,6 +99,15 @@ namespace NzbDrone.Core.Spotarr
                 var artist = recording.TryGetProperty("artist-credit", out var credits)
                     ? string.Concat(credits.EnumerateArray().Select(c => Text(c, "name") + Text(c, "joinphrase"))) : string.Empty;
                 var album = recording.TryGetProperty("releases", out var releases) && releases.GetArrayLength() > 0 ? Text(releases[0], "title") : string.Empty;
+                if (albumReleasesOnly && releases.ValueKind == JsonValueKind.Array)
+                {
+                    // A recording can also appear on singles; show an album title when supplied.
+                    album = releases.EnumerateArray().Where(r => r.TryGetProperty("release-group", out var group) &&
+                        Text(group, "primary-type").Equals("Album", StringComparison.OrdinalIgnoreCase) &&
+                        (!group.TryGetProperty("secondary-types", out var types) || !types.EnumerateArray().Any(t =>
+                            t.GetString().Equals("Live", StringComparison.OrdinalIgnoreCase) || t.GetString().Equals("Remix", StringComparison.OrdinalIgnoreCase))))
+                        .Select(r => Text(r, "title")).FirstOrDefault() ?? string.Empty;
+                }
                 page.Records.Add(new SongSearchResult
                 {
                     RecordingId = id, Title = Text(recording, "title"), Artist = artist,

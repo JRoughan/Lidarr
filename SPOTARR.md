@@ -32,6 +32,8 @@ Spotarr creates the necessary artist and album records in the background, choose
 
 Search uses MusicBrainz recordings, with rate limiting and a short cache. Adding depends on the recording being present in Lidarr's album metadata; recently added or unusual recordings may not be available yet. Recording versions are not silently substituted. Album releases remain the source for downloads.
 
+**Album releases only** is enabled by default in song search. It requires an album appearance and excludes recordings tagged with live/remix release types or live/remix/demo disambiguation comments. The same scope is used for paging and adding; the add operation will not fall back to a single, live album, or remix album. MusicBrainz tagging can be incomplete, and a studio recording also included on an excluded release can be hidden. Turn off the option to search all versions.
+
 Spotarr adds `.torrent` downloads stopped. Magnets obtain metadata and stop using qBittorrent's metadata stop condition. Once filenames match every wanted song uniquely, Spotarr ignores all files, enables the chosen audio files, and resumes. Ambiguous filenames keep the torrent stopped. Open **Download files** beside a song to assign each wanted song to a file, leaving others ignored. You can instead choose **Download the entire release and import only wanted songs**.
 
 Only selected songs are imported into the music library. Existing library files are retained. Whole-release downloads remain in qBittorrent's download directory while seeding; Lidarr's normal completed-download removal and seed limits control cleanup. Archives require extraction before import. Selective torrents may fetch small boundary pieces belonging to ignored files, as with manual qBittorrent file selection.
