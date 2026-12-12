@@ -7,6 +7,10 @@ COPY frontend ./frontend
 COPY tsconfig.json ./
 RUN yarn webpack --config frontend/build/webpack.config.js --env production
 
+FROM frontend AS frontend-tests
+RUN yarn eslint frontend/src/Spotarr frontend/src/App/AppRoutes.js frontend/src/Components/Page/Sidebar/PageSidebar.js frontend/src/Artist/Details/ArtistDetails.js frontend/src/Album/Details/AlbumDetails.js frontend/src/Album/Details/AlbumDetailsMedium.js frontend/src/Album/Details/TrackRow.js \
+    && touch /frontend-validated
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble AS backend
 WORKDIR /src
 COPY global.json ./
@@ -20,6 +24,17 @@ RUN case "$TARGETARCH" in amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; *) e
     && dotnet publish src/NzbDrone.Mono/Lidarr.Mono.csproj -c Release -f net10.0 -r "$rid" \
        --self-contained false -o /out -p:RuntimeIdentifiers="$rid" -p:EnableAnalyzers=false \
        -p:AssemblyVersion=4.0.0.1 -p:AssemblyConfiguration=spotarr-nightly
+
+FROM backend AS validation
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-yaml \
+    && rm -rf /var/lib/apt/lists/*
+COPY scripts ./scripts
+COPY --from=frontend-tests /frontend-validated /frontend-validated
+RUN dotnet build src/NzbDrone.Mono/Lidarr.Mono.csproj -m:1 -nr:false -p:EnableAnalyzers=false -p:RuntimeIdentifiers=linux-x64 \
+    && dotnet build src/NzbDrone.Core.Test/Lidarr.Core.Test.csproj -m:1 -nr:false -p:EnableAnalyzers=false -p:RuntimeIdentifiers=linux-x64 \
+    && cp /out/Lidarr.Mono.* /out/*Mono.Unix* _tests/net10.0/ \
+    && dotnet vstest _tests/net10.0/Lidarr.Core.Test.dll "/TestCaseFilter:$(cat scripts/core-test-filter.txt)" \
+    && python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends python3 libchromaprint1 mediainfo curl \

@@ -175,3 +175,4 @@ dotnet-tools.json
 .env
 data/
 scripts/__pycache__/
+scripts/deploy/__pycache__/

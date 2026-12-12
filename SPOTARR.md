@@ -6,6 +6,8 @@ Spotarr is a focused fork of Lidarr for selecting individual songs. It retains L
 
 Requirements: Docker with Compose; qBittorrent 4.6+ for selective torrents. The image builds from this checkout; no public image registry is configured. Linux x64 has been built and smoke-tested. The Dockerfile also supports arm64, which has not been tested here.
 
+For the existing Dockge `media` stack, see [local CI, deployment and complete removal](scripts/deploy/README.md). That deployment builds on the server, uses a separate config directory and port 8687, and does not use paid CI or registry storage.
+
 ```sh
 cp .env.example .env
 # Edit MEDIA_ROOT to the host directory containing downloads/ and music/.
@@ -72,6 +74,6 @@ Use the SDK in `global.json`, Node 24, Yarn 1, Python 3.11+, and PowerShell 7. O
 pwsh -File scripts/validate.ps1 -Container
 ```
 
-The validation script builds the platform library and core tests, runs the affected Lidarr and Spotarr tests, checks upgrade/maintenance logic, lints the UI, and builds the frontend and optional container. Test results go to `.local/test-results`. It does not connect to your media services.
+The validation script builds the platform library and core tests, runs the affected Lidarr and Spotarr tests, checks upgrade/maintenance/deployment logic, lints the UI, and builds the frontend and optional container. It installs its Python test dependency under `.local/python`. Test results go to `.local/test-results`. It does not connect to your media services. The Docker `validation` target provides the Linux CI checks without host SDK installations.
 
 Validation: 460 focused .NET tests passed, including datastore, database logging, fingerprinting, localization, RSS parsing, cutoff evaluation, and upgrade eligibility; three tests remain disabled by upstream pending Dapper changes. Six upgrade/maintenance tests passed, as did container startup, upgrade, and restart with a verified backup; SQLite integrity; calendar feeds; production frontend build and lint. The updated common test project also compiled successfully. Live catalog testing previously verified direct song search, automatic artist/album creation, exactly one monitored song on first add, and duplicate-add protection. Browser testing verified adding a second song preserves the first and both survive reload. Earlier checks covered album-page selection of one song out of three synthetic tracks. The upstream test suite as a whole has not been run.

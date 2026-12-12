@@ -1,6 +1,7 @@
 param([switch]$Container)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
+$previousPythonPath = $env:PYTHONPATH
 Push-Location $repo
 try {
     $dotnet = if (Test-Path '.local/dotnet/dotnet.exe') { Join-Path $repo '.local/dotnet/dotnet.exe' } else { 'dotnet' }
@@ -12,9 +13,12 @@ try {
     }
     # Upstream loads its platform assembly dynamically; it is not a project reference.
     Get-ChildItem '_output/net10.0' -File | Where-Object { $_.Name -match '^Lidarr\.(Windows|Mono)\.|^(Openur\.)?Mono\.Unix\.|^libMono\.Unix\.' } | Copy-Item -Destination '_tests/net10.0'
-    $filter = 'FullyQualifiedName~NzbDrone.Core.Test.Spotarr|FullyQualifiedName~QBittorrent|FullyQualifiedName~CompletedDownloadService|FullyQualifiedName~TrackedDownloadAlreadyImported|FullyQualifiedName~MonitoredAlbumSpecification|FullyQualifiedName~UpgradeDiskSpecification|FullyQualifiedName~RefreshAlbumReleaseService|FullyQualifiedName~AlbumRepositoryFixture|FullyQualifiedName~ArtistStatistics|FullyQualifiedName~ImportApprovedTracks|FullyQualifiedName~CloseAlbumMatch|FullyQualifiedName~NoMissingOrUnmatchedTracks|FullyQualifiedName~MoreTracks|FullyQualifiedName~BasicRssParserFixture|FullyQualifiedName~CutoffSpecificationFixture|FullyQualifiedName~UpgradeAllowedSpecificationFixture|FullyQualifiedName~NzbDrone.Core.Test.Datastore|FullyQualifiedName~NzbDrone.Core.Test.Instrumentation.DatabaseTargetFixture|FullyQualifiedName~FingerprintingServiceFixture|FullyQualifiedName~LocalizationServiceFixture'
+    $filter = (Get-Content -Raw 'scripts/core-test-filter.txt').Trim()
     & $dotnet vstest '_tests/net10.0/Lidarr.Core.Test.dll' "/TestCaseFilter:$filter" '/Logger:trx;LogFileName=spotarr.trx' '/ResultsDirectory:.local/test-results'
     if ($LASTEXITCODE) { throw 'Core tests failed' }
+    python -m pip install --disable-pip-version-check --target .local/python -r scripts/requirements.txt
+    if ($LASTEXITCODE) { throw 'Python test dependency installation failed' }
+    $env:PYTHONPATH = (Join-Path $repo '.local/python') + [IO.Path]::PathSeparator + $previousPythonPath
     python -m unittest discover -s scripts -p 'test_*.py' -v
     if ($LASTEXITCODE) { throw 'Upgrade/maintenance tests failed' }
     $yarn = if (Test-Path '.local/tools/node_modules/.bin/yarn.cmd') { Join-Path $repo '.local/tools/node_modules/.bin/yarn.cmd' } else { 'yarn' }
@@ -29,5 +33,6 @@ try {
         if ($LASTEXITCODE) { throw 'Container build failed' }
     }
 } finally {
+    $env:PYTHONPATH = $previousPythonPath
     Pop-Location
 }
