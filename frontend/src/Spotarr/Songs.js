@@ -62,6 +62,7 @@ function Songs() {
   async function search(offset = 0, nextQuery = { title, artist, albumReleasesOnly }) {
     setSearching(true);
     setError(null);
+    setResults(null);
     setQuery(nextQuery);
     try {
       setResults(await api('/spotarr/song/lookup', { data: { ...nextQuery, offset } }));
