@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Web;
 using NzbDrone.Common.Http;
 
 namespace NzbDrone.Core.ImportLists.LastFm
@@ -27,7 +28,22 @@ namespace NzbDrone.Core.ImportLists.LastFm
 
         private IEnumerable<ImportListRequest> GetPagedRequests()
         {
-            yield return new ImportListRequest(string.Format("{0}&tag={1}&limit={2}&api_key={3}&format=json", Settings.BaseUrl.TrimEnd('/'), Settings.TagId, Settings.Count, Settings.ApiKey), HttpAccept.Json);
+            // Saved settings from earlier versions include the method in BaseUrl.
+            var baseUrl = new HttpUri(Settings.BaseUrl);
+            var query = HttpUtility.ParseQueryString(baseUrl.Query);
+            query.Remove("method");
+
+            var request = new HttpRequestBuilder(baseUrl.SetQuery(query.ToString()).FullUri)
+                .AddQueryParam("api_key", Settings.ApiKey)
+                .AddQueryParam("method", "tag.gettopartists")
+                .AddQueryParam("tag", Settings.TagId)
+                .AddQueryParam("limit", Settings.Count)
+                .AddQueryParam("format", "json")
+                .Accept(HttpAccept.Json)
+                .Build();
+            request.SuppressHttpError = true;
+
+            yield return new ImportListRequest(request);
         }
     }
 }
