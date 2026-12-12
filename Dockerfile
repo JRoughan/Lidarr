@@ -7,7 +7,7 @@ COPY frontend ./frontend
 COPY tsconfig.json ./
 RUN yarn webpack --config frontend/build/webpack.config.js --env production
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404-noble AS backend
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble AS backend
 WORKDIR /src
 COPY global.json ./
 COPY src ./src
@@ -21,7 +21,7 @@ RUN case "$TARGETARCH" in amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; *) e
        --self-contained false -o /out -p:RuntimeIdentifiers="$rid" -p:EnableAnalyzers=false \
        -p:AssemblyVersion=4.0.0.1 -p:AssemblyConfiguration=spotarr-nightly
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends python3 libchromaprint1 mediainfo curl \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /config /data/downloads /data/music /app/bin \
