@@ -11,6 +11,8 @@ This installer is scoped to Jared's `media` stack on `jared@192.168.1.5`:
 
 Lidarr remains on port 8686 with its existing config. Spotarr starts with its own settings and database. Complete its authentication setup and configure the library and services in the app. Existing download paths under `/MediaServer` remain usable.
 
+The current server installation has the standard Lidarr settings copied over: Music folder, profiles, naming, four Prowlarr indexers, qBittorrent, and Plex. Spotarr's login and API key were retained. Tubifarry, its YouTube downloader, and plugin-specific metadata were excluded. A verified snapshot from before the copy is in `config/Backups/before-lidarr-settings-*.tar.gz`. The qBittorrent connection uses its own `spotarr` category.
+
 ## Costs and execution
 
 CI runs entirely on the existing server. It uses no GitHub Actions jobs, Actions artifacts/cache, cloud build machines, paid subscriptions, or container registry storage. Source is fetched from the public GitHub fork. Images and logs stay on the server. Existing hardware, electricity, internet, and disk use still apply.
@@ -55,6 +57,8 @@ python3 /opt/stacks/media/spotarr/bin/local_ci.py remove
 ```
 
 The command removes the scheduler container/image, application container/images, dedicated builder/cache, private Docker configuration, and source/logs. It preserves saved config, the rollback snapshot, any failed config, and the small removal utility under `/opt/stacks/media/spotarr`. It never deletes music, downloads, other containers, shared networks, or other scheduled jobs. It refuses to run during an active deployment; disable the scheduler and wait for the current check first. Disabling requests a graceful exit after any active deployment finishes.
+
+Downloads remain in qBittorrent. Once its `spotarr` category is empty and no longer needed, that category can also be removed from qBittorrent's sidebar.
 
 To also erase Spotarr's saved settings and the entire project directory:
 

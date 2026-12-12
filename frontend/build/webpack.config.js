@@ -110,7 +110,8 @@ module.exports = (env) => {
               // HTML
               {
                 source: 'frontend/src/*.html',
-                destination: distFolder
+                destination: distFolder,
+                options: { overwrite: true }
               },
 
               // Fonts
@@ -128,7 +129,8 @@ module.exports = (env) => {
               // Images
               {
                 source: 'frontend/src/Content/Images/*.*',
-                destination: path.join(distFolder, 'Content/Images')
+                destination: path.join(distFolder, 'Content/Images'),
+                options: { overwrite: true }
               },
 
               // Robots

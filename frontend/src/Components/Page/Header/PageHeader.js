@@ -55,12 +55,9 @@ class PageHeader extends Component {
           <Link
             className={styles.logoLink}
             to={'/'}
+            aria-label="Spotarr home"
           >
-            <img
-              className={styles.logo}
-              src={`${window.Lidarr.urlBase}/Content/Images/logo.svg`}
-              alt="Lidarr Logo"
-            />
+            <span className={styles.logo} aria-hidden="true">S</span>
           </Link>
         </div>
 

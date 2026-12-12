@@ -86,7 +86,7 @@ namespace NzbDrone.Core.Validation
         public static IRuleBuilderOptions<T, string> ContainsLidarr<T>(this IRuleBuilder<T, string> ruleBuilder)
         {
             ruleBuilder.SetValidator(new NotEmptyValidator(null));
-            return ruleBuilder.SetValidator(new RegularExpressionValidator("lidarr", RegexOptions.IgnoreCase)).WithMessage("Must contain lidarr");
+            return ruleBuilder.SetValidator(new RegularExpressionValidator("lidarr|spotarr", RegexOptions.IgnoreCase)).WithMessage("Must contain Spotarr or Lidarr");
         }
     }
 }

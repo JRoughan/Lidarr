@@ -17,7 +17,7 @@
     />
     <meta name="format-detection" content="telephone=no" />
 
-    <meta name="description" content="Lidarr" />
+    <meta name="description" content="Spotarr - Individual songs" />
 
     <link
       rel="apple-touch-icon"
@@ -53,11 +53,12 @@
       data-no-hash
     />
     <meta name="msapplication-config" content="/Content/browserconfig.xml" />
+    <link rel="icon" type="image/svg+xml" href="/Content/Images/spotarr.svg" />
 
     <link rel="stylesheet" type="text/css" href="/Content/styles.css" />
     <link rel="stylesheet" type="text/css" href="/Content/Fonts/fonts.css" />
 
-    <title>Login - Lidarr</title>
+    <title>Login - Spotarr</title>
 
     <style>
       body {
@@ -88,11 +89,24 @@
 
       .panel-header {
         display: flex;
+        align-items: center;
+        flex-direction: column;
         justify-content: center;
-        padding: 10px;
+        padding: 16px;
         border-top-left-radius: 4px;
         border-top-right-radius: 4px;
-        background-color: var(--themeDarkColor);
+        background-color: #613dc1;
+        color: #fff;
+      }
+
+      .brand-name {
+        font-size: 26px;
+        font-weight: bold;
+      }
+
+      .brand-description {
+        margin-top: 4px;
+        font-size: 13px;
       }
 
       .panel-body {
@@ -209,7 +223,8 @@
       <div class="content">
         <div class="panel">
           <div class="panel-header">
-            <img src="/Content/Images/logo.svg" alt="Image" class="logo" />
+            <span class="brand-name">Spotarr</span>
+            <span class="brand-description">Individual songs</span>
           </div>
 
           <div class="panel-body">

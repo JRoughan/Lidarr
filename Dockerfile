@@ -8,7 +8,7 @@ COPY tsconfig.json ./
 RUN yarn webpack --config frontend/build/webpack.config.js --env production
 
 FROM frontend AS frontend-tests
-RUN yarn eslint frontend/src/Spotarr frontend/src/App/AppRoutes.js frontend/src/Components/Page/Sidebar/PageSidebar.js frontend/src/Artist/Details/ArtistDetails.js frontend/src/Album/Details/AlbumDetails.js frontend/src/Album/Details/AlbumDetailsMedium.js frontend/src/Album/Details/TrackRow.js \
+RUN yarn eslint frontend/src/Spotarr frontend/src/Components/Page/Page.js frontend/src/Components/Page/Header/PageHeader.js frontend/src/App/AppRoutes.js frontend/src/Components/Page/Sidebar/PageSidebar.js frontend/src/Artist/Details/ArtistDetails.js frontend/src/Album/Details/AlbumDetails.js frontend/src/Album/Details/AlbumDetailsMedium.js frontend/src/Album/Details/TrackRow.js \
     && touch /frontend-validated
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble AS backend

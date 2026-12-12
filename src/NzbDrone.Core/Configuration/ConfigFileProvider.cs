@@ -293,7 +293,8 @@ namespace NzbDrone.Core.Configuration
             {
                 var instanceName = _appOptions.InstanceName ?? GetValue("InstanceName", BuildInfo.AppName);
 
-                if (instanceName.Contains(BuildInfo.AppName, StringComparison.OrdinalIgnoreCase))
+                if (instanceName.Contains(BuildInfo.AppName, StringComparison.OrdinalIgnoreCase) ||
+                    instanceName.Contains("Spotarr", StringComparison.OrdinalIgnoreCase))
                 {
                     return instanceName;
                 }

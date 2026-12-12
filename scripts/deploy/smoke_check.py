@@ -41,6 +41,8 @@ with sqlite3.connect('file:/config/lidarr.db?mode=ro', uri=True) as db:
     assert db.execute('SELECT MAX(Version) FROM SpotarrSchema').fetchone()[0] == 1
 
 mode = sys.argv[1]
+if mode == 'persist':
+    assert host['instanceName'] == 'Spotarr'
 if mode == 'ready':
     print('PASS startup, schema integrity, Docker updater')
     sys.exit(0)
