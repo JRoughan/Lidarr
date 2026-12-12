@@ -19,7 +19,7 @@ BEGIN = '  # BEGIN SPOTARR MANAGED SERVICE\n'
 END = '  # END SPOTARR MANAGED SERVICE\n'
 LABEL = 'org.spotarr.installation'
 BUILDER = 'spotarr-local-ci'
-CRON_MARKER = '# spotarr-local-ci'
+SCHEDULER = 'spotarr-ci-scheduler'
 DEFAULT_ROOT = '/opt/stacks/media/spotarr'
 
 
@@ -235,14 +235,55 @@ def deploy(settings, image):
         raise
 
 
-def configure_cron(root, enabled):
-    result = run('crontab', '-l', check=False, capture=True)
-    if result.returncode and 'no crontab' not in result.stderr.lower():
-        raise RuntimeError('Cannot safely read the existing crontab: ' + result.stderr)
-    lines = [line for line in result.stdout.splitlines() if not line.endswith(CRON_MARKER)]
-    if enabled:
-        lines.append(f'*/5 * * * * /usr/bin/python3 {root}/bin/local_ci.py check --root {root} >/dev/null 2>&1 {CRON_MARKER}')
-    run('crontab', '-', input='\n'.join(lines) + ('\n' if lines else ''))
+def docker_environment(settings):
+    root = Path(settings['root'])
+    private = root / 'docker-config'
+    (private / 'buildx/instances').mkdir(parents=True, exist_ok=True)
+    # Migrate only our builder metadata from installations predating the scheduler.
+    previous = Path.home() / '.docker/buildx'
+    instance = previous / 'instances' / BUILDER
+    target = private / 'buildx/instances' / BUILDER
+    if settings.get('builderCreated') and not target.exists() and instance.exists():
+        if read(instance).get('Name') != BUILDER:
+            raise RuntimeError('Unexpected builder metadata')
+        shutil.copy2(instance, target)
+        instance.unlink()
+        (previous / 'activity' / BUILDER).unlink(missing_ok=True)
+    os.environ['DOCKER_CONFIG'] = str(private)
+
+
+def configure_scheduler(settings, enabled):
+    root = Path(settings['root'])
+    existing = existing_container(SCHEDULER, settings)
+    if not enabled:
+        (root / 'disabled').touch()
+        if existing:
+            run('docker', 'update', '--restart=no', SCHEDULER)
+            if existing['State']['Running']:
+                # The scheduler lets an active deployment finish before exiting.
+                run('docker', 'kill', '--signal=TERM', SCHEDULER)
+        return
+    builder(settings)
+    try:
+        run('docker', 'buildx', 'build', '--builder', BUILDER, '--load',
+            '--label', f'{LABEL}={root}', '--tag', SCHEDULER + ':local',
+            '-f', root / 'bin/Dockerfile.scheduler', root / 'bin')
+    finally:
+        run('docker', 'buildx', 'stop', BUILDER, check=False, capture=True)
+    if existing:
+        run('docker', 'stop', '--timeout', '30', SCHEDULER)
+        run('docker', 'rm', '-v', SCHEDULER)
+    (root / 'disabled').unlink(missing_ok=True)
+    socket_group = Path('/var/run/docker.sock').stat().st_gid
+    stack_dir = Path(settings['compose']).parent
+    run('docker', 'run', '-d', '--name', SCHEDULER, '--restart', 'unless-stopped',
+        '--user', '1000:1000', '--group-add', str(socket_group), '--memory', '512m',
+        '--label', f'{LABEL}={root}', '--log-opt', 'max-size=5m', '--log-opt', 'max-file=2',
+        '--mount', f'type=bind,source={stack_dir},target={stack_dir}',
+        '--mount', 'type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock',
+        '--tmpfs', '/tmp', '-e', 'HOME=/tmp', '-e', f'DOCKER_CONFIG={root}/docker-config',
+        '-e', 'DOCKER_HOST=unix:///var/run/docker.sock', SCHEDULER + ':local',
+        'python3', root / 'bin/scheduler.py')
 
 
 def builder(settings):
@@ -339,7 +380,7 @@ def install(args, root):
     compose_text(Path(settings['compose']).read_text(), settings, 'spotarr-server:' + '0' * 40)
     existing_container('spotarr', settings)
     save(root / 'install.json', settings)
-    for name in ('local_ci.py', 'smoke_check.py', 'smoke_seed.py', 'buildkitd.toml'):
+    for name in ('local_ci.py', 'smoke_check.py', 'smoke_seed.py', 'buildkitd.toml', 'Dockerfile.scheduler', 'scheduler.py'):
         shutil.copy2(Path(__file__).parent / name, root / 'bin' / name)
     shutil.copy2(settings['compose'], root / 'compose-before-install.yaml')
     print(f'Installed under {root}. Run check, then enable after the first successful deployment.')
@@ -347,15 +388,20 @@ def install(args, root):
 
 def remove(settings, purge):
     root = Path(settings['root'])
-    # Validate before stopping anything, and retain all unrelated crontab/Compose entries.
+    # Validate before stopping anything and retain all unrelated Compose entries.
     compose_text(Path(settings['compose']).read_text(), settings)
-    configure_cron(root, False)
-    for name in ('spotarr', 'spotarr-ci-smoke'):
+    configure_scheduler(settings, False)
+    for name in ('spotarr', 'spotarr-ci-smoke', SCHEDULER):
         if existing_container(name, settings):
             run('docker', 'stop', '--timeout', '60', name)
             run('docker', 'rm', '-v', name)
     update_compose(settings)
     retain_images(settings, set())
+    scheduler_image = run('docker', 'image', 'inspect', SCHEDULER + ':local', capture=True, check=False)
+    if scheduler_image.returncode == 0:
+        if json.loads(scheduler_image.stdout)[0]['Config'].get('Labels', {}).get(LABEL) != str(root):
+            raise RuntimeError('Scheduler image belongs to something else')
+        run('docker', 'image', 'rm', SCHEDULER + ':local')
     if settings.get('builderCreated'):
         run('docker', 'buildx', 'rm', BUILDER)
         if not settings.get('builderImagePreexisting'):
@@ -400,11 +446,10 @@ def main():
     if args.action == 'status':
         print(json.dumps(read(root / 'state.json'), indent=2))
         return
-    if args.action in ('enable', 'disable'):
-        if args.action == 'enable' and not read(root / 'state.json').get('deployed'):
-            raise RuntimeError('Complete the first deployment before enabling the schedule')
+    docker_environment(settings)
+    if args.action == 'disable':
         # Disabling future checks must remain possible while a build is in flight.
-        configure_cron(root, args.action == 'enable')
+        configure_scheduler(settings, False)
         return
     import fcntl
     with (root / 'ci.lock').open('a') as lock:
@@ -414,7 +459,11 @@ def main():
             if args.action == 'check':
                 return
             raise RuntimeError('A deployment is active; try again when it finishes') from None
-        if args.action == 'remove':
+        if args.action == 'enable':
+            if not read(root / 'state.json').get('deployed'):
+                raise RuntimeError('Complete the first deployment before enabling the schedule')
+            configure_scheduler(settings, True)
+        elif args.action == 'remove':
             remove(settings, args.purge_config)
         else:
             try:

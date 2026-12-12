@@ -1,0 +1,5 @@
+FROM docker:28-cli
+RUN apk add --no-cache python3 py3-yaml git \
+    && docker buildx version && docker compose version
+# Controller code and all state are mounted from the single project directory.
+# No GitHub credentials, registry login, global SDKs, or host cron are needed.

@@ -100,11 +100,15 @@ class RecoveryTests(unittest.TestCase):
 
 
 class RemovalTests(unittest.TestCase):
-    def test_schedule_edit_preserves_other_jobs(self):
-        existing = '15 1 * * * backup-media\n*/5 * * * * old-command # spotarr-local-ci\n'
-        with patch.object(ci, 'run', return_value=SimpleNamespace(returncode=0, stdout=existing, stderr='')) as run:
-            ci.configure_cron(Path(SETTINGS['root']), False)
-            self.assertEqual(run.call_args.kwargs['input'], '15 1 * * * backup-media\n')
+    def test_disable_does_not_kill_an_active_deployment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = dict(SETTINGS, root=directory)
+            with patch.object(ci, 'existing_container', return_value={'State': {'Running': True}}), \
+                 patch.object(ci, 'run') as run:
+                ci.configure_scheduler(settings, False)
+                self.assertTrue((Path(directory) / 'disabled').exists())
+                self.assertEqual(run.call_args.args, ('docker', 'kill', '--signal=TERM', ci.SCHEDULER))
+                self.assertFalse(any('rm' in call.args or 'stop' in call.args for call in run.call_args_list))
 
     def test_complete_removal_keeps_media_and_other_compose_services(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -123,7 +127,8 @@ class RemovalTests(unittest.TestCase):
             def update(settings):
                 stack.write_text(ci.compose_text(stack.read_text(), settings))
 
-            with patch.object(ci, 'configure_cron'), patch.object(ci, 'existing_container', return_value=None), \
+            with patch.object(ci, 'configure_scheduler'), patch.object(ci, 'existing_container', return_value=None), \
+                 patch.object(ci, 'run', return_value=SimpleNamespace(returncode=1)), \
                  patch.object(ci, 'retain_images'), patch.object(ci, 'update_compose', side_effect=update):
                 ci.remove(settings, True)
             self.assertFalse(root.exists())

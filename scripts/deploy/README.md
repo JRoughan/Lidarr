@@ -15,7 +15,7 @@ Lidarr remains on port 8686 with its existing config. Spotarr starts with its ow
 
 CI runs entirely on the existing server. It uses no GitHub Actions jobs, Actions artifacts/cache, cloud build machines, paid subscriptions, or container registry storage. Source is fetched from the public GitHub fork. Images and logs stay on the server. Existing hardware, electricity, internet, and disk use still apply.
 
-One marked entry in Jared's crontab checks for new commits every five minutes. Only the configured branch is deployed; pull requests are never executed. A lock prevents overlapping runs. The updater uses the existing Python 3, PyYAML, Git, cron, Docker and Compose installations; it installs no global language SDKs or system services.
+The dedicated `spotarr-ci-scheduler` container checks for new commits immediately on startup and every five minutes after a check finishes. Only the configured branch is deployed; pull requests are never executed. A lock prevents overlapping runs. The scheduler contains its own Python, PyYAML, Git and Docker CLI, with private Docker configuration under the project directory. It installs no global language SDKs, cron jobs, or system services. It runs as UID 1000 with access to the Docker socket to manage Spotarr, like Dockge does.
 
 Each new commit must pass the Docker `validation` stage (focused .NET tests, Python safety/deployment tests, frontend lint and production build), then a network-isolated synthetic-song upgrade/restart smoke test. The production service is changed only after those checks pass. Nothing downloads music during CI.
 
@@ -54,7 +54,7 @@ Run this over SSH to stop and remove Spotarr, its Compose block, scheduled check
 python3 /opt/stacks/media/spotarr/bin/local_ci.py remove
 ```
 
-The command preserves saved config, the rollback snapshot, any failed config, and the small removal utility under `/opt/stacks/media/spotarr`. It never deletes music, downloads, other containers, shared networks, or other scheduled jobs. It refuses to run during an active deployment; disable the schedule and wait for the current check first.
+The command removes the scheduler container/image, application container/images, dedicated builder/cache, private Docker configuration, and source/logs. It preserves saved config, the rollback snapshot, any failed config, and the small removal utility under `/opt/stacks/media/spotarr`. It never deletes music, downloads, other containers, shared networks, or other scheduled jobs. It refuses to run during an active deployment; disable the scheduler and wait for the current check first. Disabling requests a graceful exit after any active deployment finishes.
 
 To also erase Spotarr's saved settings and the entire project directory:
 
