@@ -162,7 +162,7 @@ def smoke(settings, image, previous):
 
         def start(candidate):
             run('docker', 'run', '-d', '--name', name, '--network', 'none',
-                '--label', f"{LABEL}={root}", '--mount', mount, '--tmpfs', '/data', candidate)
+                '--label', f"{LABEL}={root}", '--mount', mount, '--tmpfs', '/data:uid=1000,gid=1000,mode=0755', candidate)
             run('docker', 'cp', root / 'bin/smoke_check.py', f'{name}:/tmp/check.py')
             run('docker', 'exec', name, 'python3', '/tmp/check.py', 'ready')
 
@@ -175,7 +175,7 @@ def smoke(settings, image, previous):
             stop()
             seed = (root / 'bin/smoke_seed.py').read_text()
             run('docker', 'run', '--rm', '-i', '--network', 'none', '--mount', mount,
-                '--tmpfs', '/data', '--entrypoint', 'python3', previous or image, '-', input=seed)
+                '--tmpfs', '/data:uid=1000,gid=1000,mode=0755', '--entrypoint', 'python3', previous or image, '-', input=seed)
             start(previous or image)
             run('docker', 'exec', name, 'python3', '/tmp/check.py', 'select')
             stop()
