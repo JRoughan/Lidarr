@@ -20,37 +20,25 @@ const SIDEBAR_WIDTH = parseInt(dimensions.sidebarWidth);
 
 const links = [
   {
-    iconName: icons.SEARCH,
+    iconName: icons.MANAGE,
     title: () => 'Songs',
     to: '/',
     alias: '/songs'
   },
   {
-    iconName: icons.ARTIST_CONTINUING,
-    title: () => 'Artists & Albums',
-    to: '/library',
-    alias: '/artist',
-    children: [
-      {
-        title: () => 'Add Artist / Album',
-        to: '/add/search'
-      },
-      {
-        title: () => translate('UnmappedFiles'),
-        to: '/unmapped'
-      }
-    ]
+    iconName: icons.SEARCH,
+    title: () => 'Find songs',
+    to: '/songs/find'
   },
-
   {
-    iconName: icons.CALENDAR,
-    title: () => translate('Calendar'),
-    to: '/calendar'
+    iconName: icons.DOWNLOADING,
+    title: () => 'Wanted songs',
+    to: '/songs/wanted'
   },
 
   {
     iconName: icons.ACTIVITY,
-    title: () => translate('Activity'),
+    title: () => 'Downloads',
     to: '/activity/queue',
     children: [
       {
@@ -70,16 +58,29 @@ const links = [
   },
 
   {
-    iconName: icons.WARNING,
-    title: () => translate('Wanted'),
-    to: '/wanted/missing',
+    iconName: icons.ARTIST_CONTINUING,
+    title: () => 'Library tools',
+    to: '/library',
+    alias: '/artist',
     children: [
       {
-        title: () => translate('Missing'),
+        title: () => 'Artists & albums',
+        to: '/library'
+      },
+      {
+        title: () => 'Add artist / album',
+        to: '/add/search'
+      },
+      {
+        title: () => translate('UnmappedFiles'),
+        to: '/unmapped'
+      },
+      {
+        title: () => 'Missing albums',
         to: '/wanted/missing'
       },
       {
-        title: () => translate('CutoffUnmet'),
+        title: () => 'Album quality upgrades',
         to: '/wanted/cutoffunmet'
       }
     ]
@@ -180,6 +181,10 @@ const links = [
 ];
 
 function getActiveParent(pathname) {
+  if (pathname.startsWith('/album/')) {
+    return '/library';
+  }
+
   let activeParent = links[0].to;
 
   links.forEach((link) => {
@@ -491,7 +496,7 @@ class PageSidebar extends Component {
                     title={link.title}
                     to={link.to}
                     statusComponent={isActiveParent || !childStatusComponent ? link.statusComponent : childStatusComponent}
-                    isActive={pathname === link.to && !hasActiveChild}
+                    isActive={(pathname === link.to || (link.to === '/' && pathname === '/songs')) && !hasActiveChild}
                     isActiveParent={isActiveParent}
                     isParentItem={!!link.children}
                     onPress={this.onItemPress}

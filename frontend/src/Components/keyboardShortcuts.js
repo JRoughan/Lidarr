@@ -20,7 +20,7 @@ export const shortcuts = {
 
   ARTIST_SEARCH_INPUT: {
     key: 's',
-    name: 'Focus Search Box'
+    name: 'Find Songs'
   },
 
   SAVE_SETTINGS: {

@@ -86,11 +86,6 @@ class Page extends Component {
         <div className={className}>
           <SignalRConnector />
 
-          <div className={styles.brandBanner}>
-            <strong className={styles.brandName}>Spotarr</strong>
-            <span>Individual songs</span>
-          </div>
-
           <PageHeader
             onSidebarToggle={onSidebarToggle}
           />

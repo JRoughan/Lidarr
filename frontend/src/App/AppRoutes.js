@@ -7,7 +7,6 @@ import QueueConnector from 'Activity/Queue/QueueConnector';
 import AlbumDetailsPageConnector from 'Album/Details/AlbumDetailsPageConnector';
 import ArtistDetailsPageConnector from 'Artist/Details/ArtistDetailsPageConnector';
 import ArtistIndex from 'Artist/Index/ArtistIndex';
-import CalendarPageConnector from 'Calendar/CalendarPageConnector';
 import NotFound from 'Components/NotFound';
 import Switch from 'Components/Router/Switch';
 import AddNewItemConnector from 'Search/AddNewItemConnector';
@@ -57,6 +56,13 @@ function AppRoutes(props) {
       <Route
         exact={true}
         path="/songs"
+        component={Songs}
+      />
+
+      <Route exact={true} path="/songs/find"
+        component={Songs}
+      />
+      <Route exact={true} path="/songs/wanted"
         component={Songs}
       />
 
@@ -129,13 +135,9 @@ function AppRoutes(props) {
         component={AlbumDetailsPageConnector}
       />
 
-      {/*
-        Calendar
-      */}
-
       <Route
         path="/calendar"
-        component={CalendarPageConnector}
+        render={() => <Redirect to={getPathWithUrlBase('/songs')} />}
       />
 
       {/*
