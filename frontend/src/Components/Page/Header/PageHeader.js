@@ -32,7 +32,8 @@ class PageHeader extends Component {
   //
   // Control
 
-  onFindSongs = () => {
+  onFindSongs = (event) => {
+    event.preventDefault();
     const input = document.getElementById('spotarr-song-title');
     if (input) {
       input.focus();
