@@ -68,6 +68,10 @@ const links = [
         to: '/library'
       },
       {
+        title: () => translate('Statistics'),
+        to: '/statistics'
+      },
+      {
         title: () => 'Add artist / album',
         to: '/add/search'
       },
